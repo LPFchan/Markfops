@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 @testable import Markfops
 
@@ -183,6 +184,92 @@ final class MarkdownSyntaxHighlighterTests: XCTestCase {
         XCTAssertFalse(highlighter.needsDeferredHighlight)
         let font = try! XCTUnwrap(storage.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)
         XCTAssertTrue(fontCanRender("한", font: font))
+    }
+
+    func testDeletingWrappedSelectionNearBottomKeepsBackingLayerAligned() throws {
+        var lines: [String] = ["# Spec\n"]
+        for i in 1...12 {
+            lines.append("Paragraph \(i): context distillation and evaluation notes that wrap across several lines inside the editor viewport.\n")
+        }
+        let targetLine = "- Respect provider terms of service: archiving and evaluation collection are distinct from training; do not train on outputs without explicit permission."
+        lines.append(targetLine)
+        lines.append("- Trailing bullet item that sits at the bottom of the document and shifts upward when the line above is deleted.")
+        let text = lines.joined(separator: "\n")
+
+        let doc = Markfops.Document(rawText: text)
+        doc.headings = MarkdownSourceMap.parse(text).headings
+        doc.mode = .edit
+
+        let hosting = NSHostingView(rootView: EditorContainerView(
+            document: doc,
+            configuration: .default,
+            scrollToHeading: nil,
+            isSelected: true
+        ))
+        hosting.frame = NSRect(x: 0, y: 0, width: 515, height: 867)
+        let window = NSWindow(
+            contentRect: hosting.frame,
+            styleMask: [.titled, .closable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        defer { window.orderOut(nil) }
+
+        var editor: MarkdownNSTextView?
+        for _ in 0..<100 where editor == nil {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+            hosting.layoutSubtreeIfNeeded()
+            editor = doc.sharedEditorBridge.morphTextView()
+        }
+        let textView = try XCTUnwrap(editor)
+        let scrollView = try XCTUnwrap(textView.enclosingScrollView)
+        window.makeFirstResponder(textView)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+
+        textView.layoutManager?.ensureLayout(for: try XCTUnwrap(textView.textContainer))
+        textView.scrollToEndOfDocument(nil)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        window.displayIfNeeded()
+
+        let range = (textView.string as NSString).range(of: targetLine)
+        XCTAssertNotEqual(range.location, NSNotFound)
+        textView.setSelectedRange(range)
+        window.displayIfNeeded()
+
+        let visibleBefore = scrollView.contentView.documentVisibleRect
+        textView.deleteBackward(nil)
+        // Trigger a display pass immediately before idle background layout runs,
+        // letting AppKit invoke viewWillDraw() on its own before draw(_:).
+        window.displayIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        window.displayIfNeeded()
+
+        let visibleAfter = scrollView.contentView.documentVisibleRect
+        XCTAssertLessThan(visibleAfter.minY, visibleBefore.minY)
+        let backingContentLayers = (textView.layer?.sublayers ?? []).filter { layer in
+            abs(layer.frame.width - visibleAfter.width) <= 1
+                && abs(layer.frame.height - visibleAfter.height) <= 1
+        }
+        for contentLayer in backingContentLayers {
+            XCTAssertEqual(contentLayer.frame.minY, visibleAfter.minY, accuracy: 1.0)
+        }
+
+        // Also assert the pre-draw layout invariant directly (OS-independent):
+        // after deleting a wrapped line, viewWillDraw() shrinks the text view
+        // synchronously instead of deferring the resize into draw(_:).
+        textView.undoManager?.undo()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        window.displayIfNeeded()
+        let restoredRange = (textView.string as NSString).range(of: targetLine)
+        XCTAssertNotEqual(restoredRange.location, NSNotFound)
+        textView.setSelectedRange(restoredRange)
+        window.displayIfNeeded()
+        let heightBeforeSecondDelete = textView.frame.height
+        textView.deleteBackward(nil)
+        textView.viewWillDraw()
+        XCTAssertLessThan(textView.frame.height, heightBeforeSecondDelete)
     }
 
     private func makeTextView(text: String) -> (MarkdownNSTextView, MarkdownSyntaxHighlighter) {
