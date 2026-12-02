@@ -211,6 +211,31 @@ final class MarkdownNSTextView: NSTextView {
         }
     }
 
+    override func viewWillDraw() {
+        ensureVisibleLayoutBeforeDrawing()
+        super.viewWillDraw()
+    }
+
+    /// Fills pending TextKit 1 layout holes inside the viewport before `draw(_:)` starts.
+    /// When `NSLayoutManager` fills them lazily inside `draw(_:)` after a multi-line deletion,
+    /// its frame resize and `setNeedsDisplay` run mid-draw and AppKit drops the backing-layer
+    /// update, leaving stale selection or text pixels until the user scrolls.
+    private func ensureVisibleLayoutBeforeDrawing() {
+        guard !SidebarSlideState.isSliding,
+              let layoutManager,
+              let textContainer,
+              textContainer.containerSize.width > 0,
+              !visibleRect.isEmpty else { return }
+        let origin = textContainerOrigin
+        let containerRect = NSRect(
+            x: 0,
+            y: max(0, visibleRect.minY - origin.y),
+            width: textContainer.containerSize.width,
+            height: visibleRect.height
+        )
+        layoutManager.ensureLayout(forBoundingRect: containerRect, in: textContainer)
+    }
+
     private func applyConfiguration() {
         backgroundColor = configuration.backgroundColor
         textContainerInset = NSSize(
