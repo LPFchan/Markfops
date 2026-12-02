@@ -6,6 +6,19 @@
         <description>Sparkle appcast for Markfops.</description>
         <language>en</language>
         <item>
+            <title>1.2.4</title>
+            <pubDate>Wed, 02 Dec 2026 20:42:08 +0000</pubDate>
+            <sparkle:version>197</sparkle:version>
+            <sparkle:shortVersionString>1.2.4</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:releaseNotesLink>https://LPFchan.github.io/Markfops/sparkle/Markfops-v1.2.4.md</sparkle:releaseNotesLink>
+            <sparkle:releaseNotesLink xml:lang="en">https://LPFchan.github.io/Markfops/sparkle/Markfops-v1.2.4.en.md</sparkle:releaseNotesLink>
+            <sparkle:releaseNotesLink xml:lang="ja">https://LPFchan.github.io/Markfops/sparkle/Markfops-v1.2.4.ja.md</sparkle:releaseNotesLink>
+            <sparkle:releaseNotesLink xml:lang="ko">https://LPFchan.github.io/Markfops/sparkle/Markfops-v1.2.4.ko.md</sparkle:releaseNotesLink>
+            <sparkle:releaseNotesLink xml:lang="zh">https://LPFchan.github.io/Markfops/sparkle/Markfops-v1.2.4.zh.md</sparkle:releaseNotesLink>
+            <enclosure url="https://github.com/LPFchan/Markfops/releases/download/v1.2.4/Markfops-v1.2.4.dmg" length="3514692" type="application/octet-stream" sparkle:edSignature="Y8tiM4Zrt6uGkbB5IP71EfG0HcClmF+t2nazojexv5nWUWzwCPCN/bBW213gGmuOR1Ha/EcDwut0SiaZrWaqBg=="/>
+        </item>
+        <item>
             <title>1.2.3</title>
             <pubDate>Mon, 16 Nov 2026 10:47:33 +0000</pubDate>
             <sparkle:version>194</sparkle:version>
