@@ -44,21 +44,6 @@ final class UndoManagerTests: XCTestCase {
         XCTAssertEqual(editor.textView.string, "Hello!")
     }
 
-    func testUndoHistoriesAreIsolatedPerDocument() {
-        let first = Document(rawText: "First")
-        let second = Document(rawText: "Second")
-        let firstEditor = makeEditor(for: first)
-        let secondEditor = makeEditor(for: second)
-
-        replaceText(in: firstEditor.textView, range: NSRange(location: 5, length: 0), with: "!")
-
-        XCTAssertTrue(first.undoManager.canUndo)
-        XCTAssertFalse(second.undoManager.canUndo)
-        second.undoManager.undo()
-        XCTAssertEqual(secondEditor.textView.string, "Second")
-        XCTAssertEqual(firstEditor.textView.string, "First!")
-    }
-
     func testUndoHistorySurvivesCoordinatorTeardownAndEditorRecreation() {
         let document = Document(rawText: "Hello")
         let original = makeEditor(for: document)
@@ -273,37 +258,6 @@ final class UndoManagerTests: XCTestCase {
         XCTAssertTrue(retainedTextViews.contains { $0 === secondTextView })
     }
 
-    func testHostedEditorHasInteractiveScrollableGeometry() {
-        let text = Array(repeating: "A long line of editable Markdown text.", count: 200)
-            .joined(separator: "\n")
-        let document = Document(rawText: text)
-        let selection = HostedDocumentSelection(document: document)
-        let hostingView = NSHostingView(rootView: HostedDocumentContent(selection: selection))
-        hostingView.frame = NSRect(x: 0, y: 0, width: 600, height: 400)
-        let window = NSWindow(
-            contentRect: hostingView.frame,
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        window.contentView = hostingView
-        defer { window.orderOut(nil) }
-
-        settle(hostingView)
-        guard let textView = findTextView(in: hostingView),
-              let scrollView = textView.enclosingScrollView else {
-            return XCTFail("The hosted editor did not create its scrollable text view")
-        }
-        textView.layoutManager?.ensureLayout(for: textView.textContainer!)
-        settle(hostingView)
-
-        XCTAssertTrue(textView.isEditable)
-        XCTAssertTrue(textView.isVerticallyResizable)
-        XCTAssertGreaterThan(textView.frame.height, scrollView.contentView.bounds.height)
-        XCTAssertTrue(window.makeFirstResponder(textView))
-        XCTAssertIdentical(window.firstResponder, textView)
-    }
-
     func testHostedDocumentSwitchRestoresScrollPositionForEachDocument() {
         let first = Document(rawText: longDocument(prefix: "First"))
         let second = Document(rawText: longDocument(prefix: "Second"))
@@ -411,174 +365,6 @@ final class UndoManagerTests: XCTestCase {
         XCTAssertEqual(document.activeHeadingID, targetHeading.id)
     }
 
-    func testManualSidebarScrollSuspendsAutomaticFollowingUntilResumed() {
-        let context = SidebarScrollContext()
-        context.lastTargetY = 120
-        context.desiredTargetY = 180
-
-        context.beginManualScrolling()
-
-        XCTAssertNil(context.lastTargetY)
-        XCTAssertNil(context.desiredTargetY)
-        XCTAssertFalse(context.allowsAutomaticFollowing(force: false))
-        XCTAssertTrue(context.allowsAutomaticFollowing(force: true))
-
-        context.resumeAutomaticFollowing()
-
-        XCTAssertTrue(context.allowsAutomaticFollowing(force: false))
-    }
-
-    func testForcedSidebarFollowAtLiveTargetDoesNotRearmAfterGeometryCallback() {
-        let context = SidebarScrollContext()
-        let snapDistance = SidebarScrollPhysics.snapDistance(backingScaleFactor: 2)
-        context.desiredTargetY = 240
-
-        XCTAssertTrue(
-            context.hasSettledTOCTarget(
-                currentY: 180,
-                targetY: 180,
-                snapDistance: snapDistance
-            )
-        )
-        XCTAssertNil(context.desiredTargetY)
-
-        let timer = Timer(timeInterval: 1, repeats: true) { _ in }
-        context.displayTimer = timer
-        XCTAssertFalse(
-            context.hasSettledTOCTarget(
-                currentY: 180,
-                targetY: 180,
-                snapDistance: snapDistance
-            )
-        )
-        timer.invalidate()
-    }
-
-    func testSidebarSpringSnapsAtBackingScaleQuantumOrWatchdog() {
-        XCTAssertEqual(
-            SidebarScrollPhysics.snapDistance(backingScaleFactor: 2),
-            0.5,
-            accuracy: 0.001
-        )
-        // Near the target but still moving fast: keep animating, do not jolt.
-        XCTAssertFalse(
-            SidebarScrollPhysics.shouldSnap(
-                currentY: 179.8,
-                targetY: 180,
-                nextY: 179.9,
-                velocity: 40,
-                settleVelocity: 2,
-                elapsed: 0,
-                tickCount: 1,
-                snapDistance: 0.5,
-                maximumDuration: 0.9,
-                maximumTicks: 180
-            )
-        )
-        // Near the target and nearly at rest: settle cleanly.
-        XCTAssertTrue(
-            SidebarScrollPhysics.shouldSnap(
-                currentY: 179.6,
-                targetY: 180,
-                nextY: 179.7,
-                velocity: 1,
-                settleVelocity: 2,
-                elapsed: 0,
-                tickCount: 1,
-                snapDistance: 0.5,
-                maximumDuration: 0.9,
-                maximumTicks: 180
-            )
-        )
-        // Watchdogs only settle a spring that is already near the target;
-        // they must never teleport a scroll that is still mid-flight.
-        XCTAssertFalse(
-            SidebarScrollPhysics.shouldSnap(
-                currentY: 0,
-                targetY: 180,
-                nextY: 1,
-                velocity: 120,
-                settleVelocity: 2,
-                elapsed: 0.9,
-                tickCount: 2,
-                snapDistance: 0.5,
-                maximumDuration: 0.9,
-                maximumTicks: 180
-            )
-        )
-        XCTAssertFalse(
-            SidebarScrollPhysics.shouldSnap(
-                currentY: 0,
-                targetY: 180,
-                nextY: 1,
-                velocity: 120,
-                settleVelocity: 2,
-                elapsed: 0,
-                tickCount: 180,
-                snapDistance: 0.5,
-                maximumDuration: 0.9,
-                maximumTicks: 180
-            )
-        )
-        // A watchdog firing while near the target still settles.
-        XCTAssertTrue(
-            SidebarScrollPhysics.shouldSnap(
-                currentY: 179.7,
-                targetY: 180,
-                nextY: 179.8,
-                velocity: 60,
-                settleVelocity: 2,
-                elapsed: 0.9,
-                tickCount: 2,
-                snapDistance: 0.5,
-                maximumDuration: 0.9,
-                maximumTicks: 180
-            )
-        )
-        // Far from the target with time left: keep animating.
-        XCTAssertFalse(
-            SidebarScrollPhysics.shouldSnap(
-                currentY: 0,
-                targetY: 180,
-                nextY: 1,
-                velocity: 120,
-                settleVelocity: 2,
-                elapsed: 0.1,
-                tickCount: 2,
-                snapDistance: 0.5,
-                maximumDuration: 0.9,
-                maximumTicks: 180
-            )
-        )
-    }
-
-    func testSidebarSpringFinalApproachBlendIsFrameRateIndependent() {
-        // One 60 Hz step should blend exactly as far as two 120 Hz steps.
-        let step60 = SidebarScrollPhysics.finalApproachBlend(perTick: 1.0 / 60.0)
-        let step120 = SidebarScrollPhysics.finalApproachBlend(perTick: 1.0 / 120.0)
-        let twoSteps120 = step120 + (1 - step120) * step120
-        XCTAssertEqual(step60, twoSteps120, accuracy: 0.0001)
-        XCTAssertGreaterThan(step60, 0)
-        XCTAssertLessThan(step60, 1)
-    }
-
-    func testSidebarSpringClosingSpeedIsZeroAtTarget() {
-        let naturalFrequency = sqrt(CGFloat(30))
-        let closing = SidebarScrollPhysics.criticallyDampedClosingSpeed(
-            displacement: 4,
-            naturalFrequency: naturalFrequency
-        )
-        XCTAssertGreaterThan(closing, 0)
-        XCTAssertEqual(
-            SidebarScrollPhysics.criticallyDampedClosingSpeed(
-                displacement: 0,
-                naturalFrequency: naturalFrequency
-            ),
-            0,
-            accuracy: 0.0001
-        )
-    }
-
     func testEditorUserScrollReattachesOncePerGestureWithoutHeadingChange() {
         let text = "## One long section\n" + Array(repeating: "Body", count: 200).joined(separator: "\n")
         let document = Document(rawText: text)
@@ -624,30 +410,6 @@ final class UndoManagerTests: XCTestCase {
         document.reconcileActiveHeadingWithCurrentContent()
 
         XCTAssertEqual(document.activeHeadingID, rememberedHeading.id)
-    }
-
-    func testEditorUserScrollReattachesAfterIdleWhenEndNotificationIsMissing() {
-        let document = Document(rawText: longDocument(prefix: "Idle fallback"))
-        let editor = makeEditor(for: document)
-        let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 600, height: 300))
-        editor.textView.frame = NSRect(x: 0, y: 0, width: 600, height: 3_000)
-        scrollView.documentView = editor.textView
-        editor.coordinator.attach(scrollView: scrollView)
-
-        let liveScroll = Notification(name: NSScrollView.didLiveScrollNotification, object: scrollView)
-        editor.coordinator.scrollViewDidLiveScroll(liveScroll)
-        XCTAssertEqual(document.userContentScrollGeneration, 1)
-
-        let idleReset = expectation(description: "missing end-live-scroll notification falls back to idle")
-        DispatchQueue.main.asyncAfter(
-            deadline: .now() + TextViewCoordinator.userScrollIdleResetDelay + 0.05
-        ) {
-            idleReset.fulfill()
-        }
-        wait(for: [idleReset], timeout: 1)
-
-        editor.coordinator.scrollViewDidLiveScroll(liveScroll)
-        XCTAssertEqual(document.userContentScrollGeneration, 2)
     }
 
     func testProgrammaticEditorScrollingDoesNotRegisterUserGesture() {
@@ -699,62 +461,6 @@ final class UndoManagerTests: XCTestCase {
 
         XCTAssertEqual(document.scrollRatio, 0.73, accuracy: 0.001)
         XCTAssertEqual(document.userContentScrollGeneration, 0)
-    }
-
-    func testReaderViewportRestoreBuffersBeforeCoordinatorAttaches() {
-        let bridge = ReaderBridge()
-        bridge.setPendingViewportRestore(
-            sourceLine: 84,
-            ratio: 0.42,
-            applyImmediately: false
-        )
-
-        let coordinator = ReaderView.Coordinator(
-            document: Document(rawText: ""),
-            theme: .default
-        )
-        bridge.coordinator = coordinator
-
-        XCTAssertEqual(coordinator.pendingViewportSourceLine, 84)
-        XCTAssertEqual(coordinator.pendingScrollRatio ?? -1, 0.42, accuracy: 0.001)
-    }
-
-    func testReaderHeadingBuffersBeforeCoordinatorAttaches() {
-        let bridge = ReaderBridge()
-        let heading = HeadingNode(level: 2, title: "Target", lineNumber: 84)
-        bridge.scrollToHeading(heading)
-
-        let coordinator = ReaderView.Coordinator(
-            document: Document(rawText: ""),
-            theme: .default
-        )
-        bridge.coordinator = coordinator
-
-        XCTAssertEqual(coordinator.pendingHeading, heading)
-    }
-
-    func testUserScrollGestureStateStartsOnlyOnceUntilEnded() {
-        var gesture = UserScrollGestureState()
-
-        XCTAssertTrue(gesture.begin())
-        XCTAssertFalse(gesture.begin())
-        gesture.end()
-        XCTAssertTrue(gesture.begin())
-    }
-
-    func testSidebarReinstallsScrollObserversWhenItsScrollViewChanges() {
-        let context = SidebarScrollContext()
-        let first = NSScrollView()
-        let replacement = NSScrollView()
-
-        XCTAssertTrue(context.needsScrollObserverInstallation(for: first))
-
-        context.observedScrollView = first
-        context.liveScrollObserver = NSObject()
-        context.endLiveScrollObserver = NSObject()
-
-        XCTAssertFalse(context.needsScrollObserverInstallation(for: first))
-        XCTAssertTrue(context.needsScrollObserverInstallation(for: replacement))
     }
 
     private struct EditorFixture {

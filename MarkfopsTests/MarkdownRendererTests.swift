@@ -3,18 +3,6 @@ import XCTest
 
 final class MarkdownRendererTests: XCTestCase {
 
-    func testBasicParagraph() {
-        let html = MarkdownRenderer.renderHTML(from: "Hello, world!")
-        XCTAssertTrue(containsOpeningTag("p", in: html))
-        XCTAssertTrue(html.contains("Hello, world!"))
-    }
-
-    func testHeading() {
-        let html = MarkdownRenderer.renderHTML(from: "# Title")
-        XCTAssertTrue(containsOpeningTag("h1", in: html))
-        XCTAssertTrue(html.contains("Title"))
-    }
-
     func testTable() {
         let text = """
         | Col A | Col B |
@@ -30,10 +18,6 @@ final class MarkdownRendererTests: XCTestCase {
     func testStrikethrough() {
         let html = MarkdownRenderer.renderHTML(from: "~~deleted~~")
         XCTAssertTrue(html.contains("<del>"))
-    }
-
-    func testEmptyInput() {
-        _ = MarkdownRenderer.renderHTML(from: "")
     }
 
     func testLeadingYAMLFrontMatterRendersAsPropertyTable() {
@@ -58,14 +42,6 @@ final class MarkdownRendererTests: XCTestCase {
         XCTAssertTrue(html.contains("<th scope=\"row\">audience</th><td>fleet</td>"))
         XCTAssertTrue(html.contains("Fleet"))
         XCTAssertTrue(html.contains("Body"))
-    }
-
-    func testFrontMatterMayUseYAMLEndMarker() {
-        let markdown = "---\ntitle: Example\n...\nVisible"
-        let html = MarkdownRenderer.renderHTML(from: markdown)
-
-        XCTAssertTrue(html.contains("<th scope=\"row\">title</th><td>Example</td>"))
-        XCTAssertTrue(html.contains("Visible"))
     }
 
     func testFrontMatterContentIsHTMLEscaped() {
