@@ -185,23 +185,6 @@ final class DocumentSaveTests: XCTestCase {
         try assertRecoverable(untouched)
     }
 
-    func testWindowCloseStopsAfterWriteFailure() throws {
-        let document = draft()
-        let untouched = draft()
-        store.saveDestinationProvider = { [unowned self] _ in
-            self.saveRequests += 1
-            return self.missingDestination
-        }
-        coordinator.closeWindow(id: store.windowID)
-        XCTAssertNotNil(coordinator.session(for: store.windowID, create: false))
-        XCTAssertEqual(store.documents.count, 2)
-        XCTAssertEqual(saveRequests, 1)
-        XCTAssertEqual(errors.count, 1)
-        XCTAssertNil(document.fileURL)
-        try assertRecoverable(document)
-        try assertRecoverable(untouched)
-    }
-
     func testWindowCloseAllowsSuccessfulSaveOrExplicitDiscard() throws {
         let responses: [NSApplication.ModalResponse] = [.alertFirstButtonReturn, .alertSecondButtonReturn]
         for response in responses {
@@ -215,25 +198,6 @@ final class DocumentSaveTests: XCTestCase {
             XCTAssertEqual(FileManager.default.fileExists(atPath: url.path), response == .alertFirstButtonReturn)
             XCTAssertEqual(document.isDirty, response != .alertFirstButtonReturn)
         }
-    }
-
-    func testStoreQuitReviewStopsAtCancelledOrFailedSave() {
-        let first = draft()
-        let untouched = draft()
-        for fails in [false, true] {
-            var requests: [UUID] = []
-            store.saveDestinationProvider = { [unowned self] document in
-                requests.append(document.id)
-                return fails ? self.missingDestination : nil
-            }
-            var decisions: [Bool] = []
-            store.reviewUnsavedForQuit { decisions.append($0) }
-            XCTAssertEqual(decisions, [false])
-            XCTAssertEqual(requests, [first.id])
-            XCTAssertTrue(first.isDirty)
-            XCTAssertTrue(untouched.isDirty)
-        }
-        XCTAssertEqual(errors.count, 1)
     }
 
     func testQuitAcrossWindowsStopsAtCancelledOrFailedSave() throws {

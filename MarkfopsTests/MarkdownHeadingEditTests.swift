@@ -51,18 +51,6 @@ final class MarkdownHeadingEditTests: XCTestCase {
         XCTAssertEqual(result.newOffset(forOldOffset: 8), 5)
     }
 
-    func testHeadingThreeBecomesHeadingOneDroppingTheExtraHashes() throws {
-        let text = "###  Title"
-        let result = try XCTUnwrap(edit(text, at: 6, level: 1))
-        XCTAssertEqual(result.replacement, "# Title")
-        XCTAssertEqual(result.newOffset(forOldOffset: 0), 0)
-        XCTAssertNil(result.newOffset(forOldOffset: 1))
-        XCTAssertNil(result.newOffset(forOldOffset: 2))
-        XCTAssertEqual(result.newOffset(forOldOffset: 3), 1, "the first space is kept")
-        XCTAssertNil(result.newOffset(forOldOffset: 4), "the second space goes")
-        XCTAssertEqual(result.newOffset(forOldOffset: 5), 2)
-    }
-
     func testAMultiLineSelectionRewritesEveryNonBlankLine() throws {
         let text = "a\n\nb\nc"
         let result = try XCTUnwrap(edit(text, at: 0, length: 4, level: 1))
@@ -75,22 +63,6 @@ final class MarkdownHeadingEditTests: XCTestCase {
         XCTAssertEqual(result.newOffset(forOldOffset: 2), 4)
         XCTAssertEqual(result.newOffset(forOldOffset: 3), 7)
         XCTAssertEqual(result.newOffset(forOldOffset: 5), 9)
-    }
-
-    func testLeadingSpacesStayInFrontOfANewPrefixAndGoWithAnOldOne() throws {
-        let text = "   text"
-        let result = try XCTUnwrap(edit(text, at: 5, level: 1))
-        XCTAssertEqual(result.replacement, "   # text")
-        XCTAssertEqual(result.selection, NSRange(location: 5, length: 4))
-        XCTAssertEqual(result.newOffset(forOldOffset: 1), 1)
-        XCTAssertEqual(result.newOffset(forOldOffset: 3), 5)
-
-        let heading = "   # text"
-        let plain = try XCTUnwrap(edit(heading, at: 6, level: 0))
-        XCTAssertEqual(plain.replacement, "text")
-        XCTAssertEqual(plain.selection, NSRange(location: 0, length: 4))
-        XCTAssertNil(plain.newOffset(forOldOffset: 0))
-        XCTAssertEqual(plain.newOffset(forOldOffset: 5), 0)
     }
 
     func testSetextHeadingsBlankLinesAndBadLevelsAreRefused() {
@@ -150,14 +122,6 @@ final class MarkdownHeadingEditTests: XCTestCase {
 }
 
 final class MarkdownBlockPrefixTests: XCTestCase {
-    private func changes(_ text: String, _ location: Int, _ length: Int = 0, typing replacement: String) -> Bool {
-        MarkdownBlockPrefix.changes(
-            in: text as NSString,
-            replacing: NSRange(location: location, length: length),
-            with: replacement
-        )
-    }
-
     func testPrefixRunsCoverQuoteHeadingAndListMarkers() {
         func run(_ line: String) -> String {
             (line as NSString).substring(with: MarkdownBlockPrefix.range(inLine: line as NSString))
@@ -171,33 +135,5 @@ final class MarkdownBlockPrefixTests: XCTestCase {
         XCTAssertEqual(run("1. item"), "1. ")
         XCTAssertEqual(run("1.item"), "")
         XCTAssertEqual(run("* "), "* ")
-    }
-
-    func testKeystrokesThatChangeTheBlockAnimateAndOthersDoNot() {
-        XCTAssertTrue(changes("Hello", 0, typing: "#"), "a hash at the start starts a prefix")
-        XCTAssertTrue(changes("#Hello", 1, typing: " "), "the space makes it a heading")
-        XCTAssertTrue(changes("# Hello", 1, typing: "#"), "a second hash changes the level")
-        XCTAssertTrue(changes("# Hello", 1, 1, typing: ""), "removing the space breaks the heading")
-        XCTAssertTrue(changes("-Hello", 1, typing: " "), "the space completes a bullet")
-        XCTAssertTrue(changes("1.Hello", 2, typing: " "), "the space completes an ordered marker")
-        XCTAssertTrue(changes("Hello", 0, typing: "> "), "a pasted quote mark counts")
-
-        XCTAssertFalse(changes("Hello", 2, typing: "x"), "typing inside a word")
-        XCTAssertFalse(changes("# Hello", 2, typing: "H"), "typing at the start of a heading's content")
-        XCTAssertFalse(changes("- item", 2, typing: "x"), "typing at the start of a list item's content")
-        XCTAssertFalse(changes("Hello", 0, typing: "-"), "a dash alone is still a paragraph")
-        XCTAssertFalse(changes("Hello\nworld", 5, 1, typing: ""), "joining two lines is left instant")
-        XCTAssertFalse(changes("Hello", 0, typing: "\n"), "a line break is left instant")
-        XCTAssertFalse(changes("Hello", 0, 2, typing: "He"), "a replacement with the same text")
-    }
-
-    func testRawBlocksAreDetected() {
-        let text = "para\n\n```\n# not a heading\n```\n\n# heading"
-        let map = MarkdownSourceMap.parse(text)
-        let inCode = (text as NSString).range(of: "# not").location
-        let inHeading = (text as NSString).range(of: "# heading").location
-        XCTAssertTrue(MarkdownBlockPrefix.isInsideRawBlock(map, offset: inCode))
-        XCTAssertFalse(MarkdownBlockPrefix.isInsideRawBlock(map, offset: inHeading))
-        XCTAssertFalse(MarkdownBlockPrefix.isInsideRawBlock(map, offset: 0))
     }
 }

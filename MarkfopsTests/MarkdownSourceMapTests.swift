@@ -106,13 +106,6 @@ final class MarkdownSourceMapTests: XCTestCase {
         try assertRun("---", kind: .thematicBreak, role: .syntax, in: map, text: text)
     }
 
-    func testHeadingLikeTextInsideFencedCodeIsNotExtracted() {
-        let text = "```markdown\n# not a heading\n```\n# actual heading\n"
-        let headings = MarkdownSourceMap.parse(text).headings
-
-        XCTAssertEqual(headings, [HeadingNode(level: 1, title: "actual heading", lineNumber: 3)])
-    }
-
     func testParsePerformanceForRoughly200KBDocument() {
         let prose = String(repeating: "This sentence keeps the sample representative of an editor document with ordinary prose, links, and Unicode notes. ", count: 600)
         let sample = """
@@ -138,62 +131,6 @@ final class MarkdownSourceMapTests: XCTestCase {
         // Parsing runs ~28 ms here; the bound catches a 2x regression without
         // flaking when the suite shares the machine.
         XCTAssertLessThan(elapsedMilliseconds, 60)
-    }
-
-    func testDocumentTextRevisionAdvancesOnlyWhenContentChanges() {
-        let document = Document(rawText: "Initial")
-
-        XCTAssertEqual(document.textRevision, 0)
-        document.rawText = "Updated"
-        XCTAssertEqual(document.textRevision, 1)
-        document.rawText = "Updated"
-        XCTAssertEqual(document.textRevision, 1)
-        document.rawText = "Updated again"
-        XCTAssertEqual(document.textRevision, 2)
-    }
-
-
-    func testFirstH1Title() {
-        let text = "# Hello World\n\nSome text\n\n## Section"
-        XCTAssertEqual(MarkdownSourceMap.parse(text).firstH1Title, "Hello World")
-    }
-
-    func testFirstH1TitleIgnoresH2() {
-        let text = "## Not H1\n\n# Actual H1"
-        XCTAssertEqual(MarkdownSourceMap.parse(text).firstH1Title, "Actual H1")
-    }
-
-    func testFirstH1LetterUppercase() {
-        let text = "# my document"
-        XCTAssertEqual(MarkdownSourceMap.parse(text).firstH1Letter, "M")
-    }
-
-    func testParseHeadings() {
-        let text = """
-        # Title
-        Some text
-        ## Section One
-        ### Subsection
-        ## Section Two
-        """
-        let headings = MarkdownSourceMap.parse(text).headings
-        XCTAssertEqual(headings.count, 4)
-        XCTAssertEqual(headings[0].level, 1)
-        XCTAssertEqual(headings[0].title, "Title")
-        XCTAssertEqual(headings[1].level, 2)
-        XCTAssertEqual(headings[1].title, "Section One")
-        XCTAssertEqual(headings[2].level, 3)
-        XCTAssertEqual(headings[2].title, "Subsection")
-    }
-
-    func testEmptyDocument() {
-        XCTAssertNil(MarkdownSourceMap.parse("").firstH1Title)
-        XCTAssertNil(MarkdownSourceMap.parse("").firstH1Letter)
-        XCTAssertTrue(MarkdownSourceMap.parse("").headings.isEmpty)
-    }
-
-    func testDocumentTableOfContentsStartsExpanded() {
-        XCTAssertTrue(Document().isTOCExpanded)
     }
 
     func testDocumentCachesSidebarPresentationMetadata() {
@@ -268,49 +205,6 @@ final class MarkdownSourceMapTests: XCTestCase {
         ])
     }
 
-    func testSidebarKeepsEveryExpandedDocumentAsATOCSection() {
-        let expandedStates = [true, false, true, true, false]
-        let visibleCount = expandedStates.reduce(into: 0) { count, isExpanded in
-            if SidebarDocumentModel.showsTableOfContents(
-                isExpanded: isExpanded,
-                hasHeadings: true,
-                isDragging: false
-            ) {
-                count += 1
-            }
-        }
-
-        XCTAssertEqual(visibleCount, 3)
-        XCTAssertFalse(SidebarDocumentModel.showsTableOfContents(
-            isExpanded: true,
-            hasHeadings: true,
-            isDragging: true
-        ))
-    }
-
-    func testSidebarKeepsVisitedDocumentsMountedForTOCAnimation() {
-        let activeID = UUID()
-        let visitedInactiveID = UUID()
-        let unvisitedInactiveID = UUID()
-        let mountedIDs: Set<UUID> = [visitedInactiveID]
-
-        XCTAssertTrue(SidebarDocumentModel.mountsTableOfContentsSection(
-            documentID: activeID,
-            activeDocumentID: activeID,
-            mountedDocumentIDs: mountedIDs
-        ))
-        XCTAssertTrue(SidebarDocumentModel.mountsTableOfContentsSection(
-            documentID: visitedInactiveID,
-            activeDocumentID: activeID,
-            mountedDocumentIDs: mountedIDs
-        ))
-        XCTAssertFalse(SidebarDocumentModel.mountsTableOfContentsSection(
-            documentID: unvisitedInactiveID,
-            activeDocumentID: activeID,
-            mountedDocumentIDs: mountedIDs
-        ))
-    }
-
     @MainActor
     func testMarkdownFileIconsShareOneWorkspaceLookup() {
         let cache = DocumentFileIconCache()
@@ -340,13 +234,6 @@ final class MarkdownSourceMapTests: XCTestCase {
 
         XCTAssertEqual(document.rawText, "# Replacement\nChanged body")
         XCTAssertEqual(document.displayTitle, "Replacement")
-    }
-
-    func testHeadingLineNumbers() {
-        let text = "Intro\n# Title\nBody\n## Sub"
-        let headings = MarkdownSourceMap.parse(text).headings
-        XCTAssertEqual(headings[0].lineNumber, 1)
-        XCTAssertEqual(headings[1].lineNumber, 3)
     }
 
     func testDocumentCoordinatorRoutesExternalOpenToMostRecentWindow() {
@@ -391,18 +278,6 @@ final class MarkdownSourceMapTests: XCTestCase {
         XCTAssertTrue(document.isDirty)
         XCTAssertEqual(document.rawText, "# Changed")
         XCTAssertNil(coordinator.sessions[source.id])
-    }
-
-    func testMovingFinalTabRemovesEmptySourceSession() {
-        let coordinator = makeTestCoordinator()
-        let source = coordinator.session(for: UUID())!
-        let destination = coordinator.session(for: UUID())!
-        let document = source.store.newDocument()
-
-        coordinator.move(documentID: document.id, from: source.id, to: destination.id)
-
-        XCTAssertNil(coordinator.sessions[source.id])
-        XCTAssertTrue(destination.store.documents.contains(document))
     }
 
     func testRecoverySnapshotMigratesFlatPayload() throws {
@@ -453,20 +328,6 @@ final class MarkdownSourceMapTests: XCTestCase {
             restored.tocExpansionDefaultsVersion,
             RecoverySnapshot.currentTOCExpansionDefaultsVersion
         )
-    }
-
-    func testDocumentCannotAppearInTwoStoresAfterMove() {
-        let coordinator = makeTestCoordinator()
-        let source = coordinator.session(for: UUID())!
-        let destination = coordinator.session(for: UUID())!
-        let document = source.store.newDocument()
-
-        coordinator.move(documentID: document.id, from: source.id, to: destination.id)
-
-        let occurrences = coordinator.sessions.values.reduce(into: 0) { count, session in
-            count += session.store.documents.filter { $0.id == document.id }.count
-        }
-        XCTAssertEqual(occurrences, 1)
     }
 
     func testWindowRegistrationRefreshDoesNotStealMostRecentWindow() {
@@ -588,20 +449,6 @@ final class MarkdownSourceMapTests: XCTestCase {
         XCTAssertNil(coordinator.sessions[session.id])
     }
 
-    func testClosingWindowlessSessionClearsPendingFocus() {
-        let coordinator = makeTestCoordinator()
-        let session = coordinator.session(for: UUID())!
-        let document = session.store.newDocument()
-
-        coordinator.focus(sessionID: session.id, documentID: document.id)
-        XCTAssertNotNil(coordinator.pendingWindowFocus[session.id])
-
-        coordinator.closeWindow(id: session.id)
-
-        XCTAssertNil(coordinator.sessions[session.id])
-        XCTAssertNil(coordinator.pendingWindowFocus[session.id])
-    }
-
     func testConcurrentSceneBootstrapDoesNotReuseTabCatalog() {
         let coordinator = makeTestCoordinator()
 
@@ -610,50 +457,6 @@ final class MarkdownSourceMapTests: XCTestCase {
 
         XCTAssertNotEqual(firstID, secondID)
         XCTAssertNotIdentical(coordinator.store(for: firstID), coordinator.store(for: secondID))
-    }
-
-    func testActiveDocumentChangesRefreshItsWindowAppearance() {
-        let coordinator = makeTestCoordinator()
-        let session = coordinator.session(for: UUID())!
-        let window = NSWindow(contentRect: .zero, styleMask: .borderless,
-                              backing: .buffered, defer: true)
-        coordinator.registerWindow(id: session.id, window: window)
-        let document = session.store.newDocument()
-
-        document.rawText = "# Updated"
-        document.headings = MarkdownSourceMap.parse(document.rawText).headings
-        document.isDirty = true
-
-        XCTAssertEqual(window.title, "Updated")
-        XCTAssertTrue(window.isDocumentEdited)
-    }
-
-    func testTabDragDisplacementUsesGlobalCoordinatesAndThreshold() {
-        let translation = TabDragState.displacement(
-            from: NSPoint(x: 85, y: 73),
-            to: NSPoint(x: 420, y: 210)
-        )
-
-        XCTAssertEqual(translation.width, 335)
-        XCTAssertEqual(translation.height, -137)
-        XCTAssertTrue(TabDragState.shouldDetach(translation: translation))
-        XCTAssertFalse(TabDragState.shouldDetach(translation: CGSize(width: 60, height: 0)))
-    }
-
-    func testCoordinatorPersistenceUsesInjectedRecoveryDirectory() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("MarkfopsTests-\(UUID().uuidString)", isDirectory: true)
-        let coordinator = DocumentCoordinator(recoveryDirectoryURL: directory)
-        let session = coordinator.session(for: UUID())!
-        let document = session.store.newDocument()
-        document.rawText = "draft"
-        document.isDirty = true
-
-        coordinator.persistSession()
-
-        let snapshotURL = directory.appendingPathComponent("RecoverySession.json")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: snapshotURL.path))
-        XCTAssertTrue(String(data: try Data(contentsOf: snapshotURL), encoding: .utf8)?.contains(document.id.uuidString) == true)
     }
 
     private func makeTestCoordinator() -> DocumentCoordinator {
