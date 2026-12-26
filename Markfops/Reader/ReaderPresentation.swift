@@ -330,12 +330,6 @@ private struct ReaderSemanticContext {
     var imageRange: NSRange?
     var listDepth: Int
     var listItemRange: NSRange?
-    /// The innermost paragraph holding the offset, so its soft-broken source
-    /// lines read as one paragraph.
-    var paragraphRange: NSRange?
-    /// Whether the offset's source line opens and closes that paragraph; only
-    /// the paragraph's edges carry its spacing.
-    var paragraphEdges: (isFirst: Bool, isLast: Bool)?
     /// A paragraph after the first in its list item: it has no marker, so its
     /// first line hangs with the rest.
     var listContinuation: Bool
@@ -350,8 +344,6 @@ private struct ReaderSemanticContext {
             imageRange: nil,
             listDepth: 0,
             listItemRange: nil,
-            paragraphRange: nil,
-            paragraphEdges: nil,
             listContinuation: false,
             quoteDepth: 0
         )
@@ -411,6 +403,7 @@ private final class ReaderPresentationBuilder {
             emit(run)
         }
         absorbSpacingIntoBlankLines()
+        separateTextFromPanels()
 
         // The source map covers the complete source. This fill is defensive for
         // zero-width boundaries and makes the forward lookup total even if a
@@ -659,6 +652,11 @@ private final class ReaderPresentationBuilder {
                     blankLine: isBlankLine
                 )
             )
+            // The newline that ends a heading is outside it, so the headings
+            // of two consecutive lines stay two and each draws its rule.
+            if let heading = lineContext.blockRange, NSMaxRange(absoluteRange) > NSMaxRange(heading) {
+                output.removeAttribute(.readerHeadingLevel, range: NSRange(location: output.length - 1, length: 1))
+            }
         }
     }
 
@@ -1402,52 +1400,12 @@ private final class ReaderPresentationBuilder {
         while index < blocks.count, blocks[index].range.location <= offset {
             let block = blocks[index]
             if block.range.length > 0, offset < NSMaxRange(block.range),
-               var found = findContext(in: block, at: offset, current: .empty) {
-                // A list or quote marker belongs to no paragraph, but it opens
-                // the reader line, and TextKit spaces a line by its first
-                // character; it takes the edges of the paragraph it introduces.
-                let paragraph = found.paragraphRange ?? paragraph(onLineOf: offset, in: block)
-                found.paragraphEdges = paragraph.map { paragraphEdges(at: offset, in: $0) }
+               let found = findContext(in: block, at: offset, current: .empty) {
                 return found
             }
             index += 1
         }
         return .empty
-    }
-
-    /// The paragraph holding the rest of `offset`'s source line.
-    private func paragraph(onLineOf offset: Int, in block: MarkdownSourceMap.Span) -> NSRange? {
-        var lineEnd = 0
-        text.getLineStart(nil, end: nil, contentsEnd: &lineEnd, for: NSRange(location: offset, length: 0))
-        func search(_ span: MarkdownSourceMap.Span) -> NSRange? {
-            guard span.range.location <= lineEnd, NSMaxRange(span.range) > offset else { return nil }
-            if span.role == .content, span.kind == .paragraph {
-                return span.range
-            }
-            return span.children.lazy.compactMap(search).first
-        }
-        return search(block)
-    }
-
-    /// Whether the source line holding `offset` opens and closes `paragraph`.
-    /// A paragraph that ends the document with a newline does not close on
-    /// its last line: typing on the empty line below continues it, so that
-    /// line keeps no gap above it and the caret there sits where the typed
-    /// text will appear.
-    private func paragraphEdges(at offset: Int, in paragraph: NSRange) -> (isFirst: Bool, isLast: Bool) {
-        let end = NSMaxRange(paragraph)
-        let lineStart = min(max(offset, paragraph.location), end)
-        let lead = NSRange(location: paragraph.location, length: lineStart - paragraph.location)
-        let isFirst = text.range(of: "\n", options: [], range: lead).location == NSNotFound
-        let nextBreak = text.range(of: "\n", options: [], range: NSRange(location: lineStart, length: end - lineStart))
-        var isLast = nextBreak.location == NSNotFound || NSMaxRange(nextBreak) >= end
-        if isLast {
-            let lineBreak = text.range(of: "\n", options: [], range: NSRange(location: lineStart, length: text.length - lineStart))
-            if lineBreak.location != NSNotFound, NSMaxRange(lineBreak) == text.length {
-                isLast = false
-            }
-        }
-        return (isFirst, isLast)
     }
 
     private func findContext(
@@ -1484,7 +1442,6 @@ private final class ReaderPresentationBuilder {
             case .blockQuote:
                 next.quoteDepth += 1
             case .paragraph:
-                next.paragraphRange = span.range
                 if let item = next.listItemRange, span.range.location > item.location {
                     let lead = NSRange(location: item.location, length: span.range.location - item.location)
                     next.listContinuation = text.range(of: "\n", options: [], range: lead).location != NSNotFound
@@ -1586,7 +1543,7 @@ private final class ReaderPresentationBuilder {
         let blockStyle = paragraphStyle(
             for: blockKind,
             thematicBreak: thematicBreak,
-            blockLine: blockLine ?? context.paragraphEdges,
+            blockLine: blockLine,
             listDepth: context.listDepth,
             listContinuation: context.listContinuation || blankLine,
             quoteDepth: context.quoteDepth
@@ -1709,29 +1666,31 @@ private final class ReaderPresentationBuilder {
         // Where a panel inside a list or quote starts: the text column around it.
         let quoteInset = theme.bodyFontSize * CGFloat(quoteDepth)
         let listIndent = theme.bodyFontSize * 2 * CGFloat(listDepth) + quoteInset
+        // Every line of text, in a paragraph, list, or quote, is one body line
+        // tall with nothing around it, so the gaps in a document are the empty
+        // lines written in it. Headings, breaks, and panels add their own.
         style.lineHeightMultiple = Self.bodyLineHeightMultiple
-        style.paragraphSpacing = theme.bodyFontSize * 0.75
-        style.paragraphSpacingBefore = theme.bodyFontSize * 0.75
 
         if thematicBreak {
             style.alignment = .center
-            style.paragraphSpacing = theme.bodyFontSize
-            style.paragraphSpacingBefore = theme.bodyFontSize
+            style.paragraphSpacing = theme.bodyFontSize * 1.75
+            style.paragraphSpacingBefore = theme.bodyFontSize * 1.75
             return style
         }
 
         switch blockKind {
-        case let .heading(level):
+        case .heading:
             style.lineHeightMultiple = 1.3
-            style.paragraphSpacingBefore = theme.bodyFontSize * (level == 1 ? 1.5 : 1.1)
-            style.paragraphSpacing = theme.bodyFontSize * 0.5
+            // The size of the empty line that absorbs it, so a heading sits
+            // equally far from the text above with or without one.
+            style.paragraphSpacingBefore = bodyLineHeight
+            style.paragraphSpacing = theme.bodyFontSize * 1.25
         case .listItem, .blockQuote where listDepth > 0:
             // A list inside quotes is laid out like any list, one inset in per quote.
             let depth = max(0, listDepth - 1)
             let markerIndent = theme.bodyFontSize * 2 * CGFloat(depth)
                 + quoteInset
-            style.paragraphSpacingBefore = theme.bodyFontSize * 0.25
-            style.paragraphSpacing = theme.bodyFontSize * 0.25
+            pinToBodyLineHeight(style)
             style.headIndent = markerIndent + theme.bodyFontSize * 2
             style.firstLineHeadIndent = listContinuation ? style.headIndent : markerIndent
             style.tabStops = [NSTextTab(
@@ -1740,8 +1699,7 @@ private final class ReaderPresentationBuilder {
             )]
             style.defaultTabInterval = theme.bodyFontSize * 0.5
         case .blockQuote:
-            style.paragraphSpacingBefore = theme.bodyFontSize * 0.25
-            style.paragraphSpacing = theme.bodyFontSize * 0.25
+            pinToBodyLineHeight(style)
             style.firstLineHeadIndent = quoteInset
             style.headIndent = quoteInset
         case .codeBlock:
@@ -1767,13 +1725,45 @@ private final class ReaderPresentationBuilder {
             style.headIndent = listIndent + theme.bodyFontSize * 1.25
             style.tailIndent = -theme.bodyFontSize * 1.25
         default:
-            break
-        }
-        if let blockLine {
-            if !blockLine.isFirst { style.paragraphSpacingBefore = 0 }
-            if !blockLine.isLast { style.paragraphSpacing = 0 }
+            pinToBodyLineHeight(style)
         }
         return style
+    }
+
+    /// Fonts for emoji and other writing systems are taller than the body
+    /// font and inline code is shorter; neither may change a line's height.
+    private func pinToBodyLineHeight(_ style: NSMutableParagraphStyle) {
+        style.minimumLineHeight = bodyLineHeight
+        style.maximumLineHeight = bodyLineHeight
+    }
+
+    /// Text directly above or below a panel (code, a table, raw HTML) or the
+    /// front matter keeps a gap to it. An empty line between them is the gap.
+    private func separateTextFromPanels() {
+        let string = output.string as NSString
+        let blanks = Set(blankLineReaderOffsets)
+        let gap = theme.bodyFontSize * 0.75
+        for key in [NSAttributedString.Key.readerCodeBlock, .readerFrontMatter] {
+            var panels: [NSRange] = []
+            output.enumerateAttribute(key, in: NSRange(location: 0, length: output.length), options: []) { value, range, _ in
+                if value != nil { panels.append(string.paragraphRange(for: range)) }
+            }
+            func text(at location: Int) -> NSRange? {
+                guard location >= 0, location < string.length else { return nil }
+                let paragraph = string.paragraphRange(for: NSRange(location: location, length: 0))
+                guard !blanks.contains(paragraph.location),
+                      output.attribute(key, at: paragraph.location, effectiveRange: nil) == nil else { return nil }
+                return paragraph
+            }
+            for panel in panels {
+                if let above = text(at: panel.location - 1) {
+                    adjustParagraphStyles(in: above) { $0.paragraphSpacing = max($0.paragraphSpacing, gap) }
+                }
+                if let below = text(at: NSMaxRange(panel)) {
+                    adjustParagraphStyles(in: below) { $0.paragraphSpacingBefore = max($0.paragraphSpacingBefore, gap) }
+                }
+            }
+        }
     }
 
     /// An empty source line stays in the reader text so source and reader lines
@@ -1848,10 +1838,10 @@ private final class ReaderPresentationBuilder {
     }
 
     /// The height TextKit gives one line of body text.
-    private var bodyLineHeight: CGFloat {
+    private lazy var bodyLineHeight: CGFloat = {
         let font = makeFont(size: theme.bodyFontSize, weight: .regular, italic: false, monospaced: false)
         return NSLayoutManager().defaultLineHeight(for: font) * Self.bodyLineHeightMultiple
-    }
+    }()
 
     /// Rewrites the paragraph styles inside `range` through mutable copies so
     /// the shared cached styles stay untouched.

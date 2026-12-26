@@ -219,9 +219,8 @@ final class ReaderNewlineTests: XCTestCase {
         assertAfter("- [ ] task\n- [ ] ", at: 17, is: "- [ ] task\n", caret: 11)
         // Inside a quote the quote stays.
         assertAfter("> - a\n> - ", at: 10, is: "> - a\n> ", caret: 8)
-        // A nested empty item outdents one level. (A lone `- ` right under
-        // an item's text is a setext underline, not a nested item, so the
-        // nested list needs an item of its own first.)
+        assertAfter("para\n- ", at: 7, is: "para\n", caret: 5)
+        // A nested empty item outdents one level.
         assertAfter("- a\n  - b\n  - ", at: 14, is: "- a\n  - b\n- ", caret: 12)
         assertAfter("1. a\n   - b\n   - ", at: 17, is: "1. a\n   - b\n- ", caret: 14)
         assertAfter("> - a\n>   - b\n>   - ", at: 20, is: "> - a\n>   - b\n> - ", caret: 18)
@@ -686,6 +685,67 @@ final class FormattedEditingContainerTests: XCTestCase {
         host.type("x")
         XCTAssertEqual(host.document.rawText, "- item\n  - x")
         XCTAssertEqual(host.coordinator.refusedEditCount, 0)
+    }
+
+    func testComposingInANewItemUnderTextNeverTurnsIntoAHeading() throws {
+        let host = try makeHost(text: "판매\n- 토렌트\n- SSD")
+        host.placeCaret(at: 2)
+        let anywhere = NSRange(location: NSNotFound, length: 0)
+        let storage = try XCTUnwrap(host.reader.textStorage)
+        func assertNoHeading(_ step: String) {
+            storage.enumerateAttributes(in: NSRange(location: 0, length: storage.length)) { attributes, range, _ in
+                XCTAssertNil(attributes[.readerHeadingLevel], "\(step) at \(range)")
+                XCTAssertEqual((attributes[.font] as? NSFont)?.pointSize, 16, "\(step) at \(range)")
+            }
+        }
+        host.reader.insertNewline(nil)
+        for key in ["-", " "] {
+            host.type(key)
+            assertNoHeading("typed \(key)")
+        }
+        for syllable in ["시", "놀"] {
+            host.reader.setMarkedText(syllable, selectedRange: NSRange(location: 1, length: 0), replacementRange: anywhere)
+            assertNoHeading("composing \(syllable)")
+            let color = storage.attribute(.foregroundColor, at: host.reader.markedRange().location, effectiveRange: nil) as? NSColor
+            XCTAssertEqual(color, .textColor, "the marker's dimming does not reach the text")
+            host.reader.insertText(syllable, replacementRange: anywhere)
+            assertNoHeading("committed \(syllable)")
+        }
+        XCTAssertEqual(host.document.rawText, "판매\n- 시놀\n- 토렌트\n- SSD")
+    }
+
+    func testCompositionTakesTheStyleOfTheBlockItsLineJustBecame() throws {
+        let host = try makeHost(text: "제목\n--\n끝")
+        // Composing after the underline turns the heading back into text.
+        host.placeCaret(at: 2)
+        let anywhere = NSRange(location: NSNotFound, length: 0)
+        host.placeCaret(at: try host.readerRange(of: "--").location + 2)
+        for syllable in ["가", "나"] {
+            host.reader.setMarkedText(syllable, selectedRange: NSRange(location: 1, length: 0), replacementRange: anywhere)
+            if syllable == "나" {
+                let attributes = try XCTUnwrap(host.reader.textStorage?.attributes(at: host.reader.markedRange().location, effectiveRange: nil))
+                XCTAssertEqual((attributes[.font] as? NSFont)?.pointSize, 16)
+                XCTAssertNil(attributes[.readerHeadingLevel])
+            }
+            host.reader.insertText(syllable, replacementRange: anywhere)
+        }
+        XCTAssertEqual(host.document.rawText, "제목\n--가나\n끝")
+    }
+
+    /// Every source line of text is one body line tall whatever block it is
+    /// in, and an empty line adds exactly one more.
+    func testLinesOfTextKeepOnePitchAcrossBlocks() throws {
+        let host = try makeHost(text: "하나\ntwo\n- 셋\n- four\n  - `five`\n\nsix\n1. 일곱 😀\n2. eight\n> 아홉\n> かな 漢字")
+        host.placeCaret(at: 0)
+        let layout = try XCTUnwrap(host.reader.layoutManager)
+        var tops: [CGFloat] = []
+        layout.enumerateLineFragments(forGlyphRange: NSRange(location: 0, length: layout.numberOfGlyphs)) { _, used, _, _, _ in
+            tops.append(used.maxY)
+        }
+        let pitches = zip(tops.dropFirst(), tops).map { $0 - $1 }
+        for pitch in pitches {
+            XCTAssertEqual(pitch, pitches[0], accuracy: 0.5, "\(pitches)")
+        }
     }
 
     func testFontSizeResizesBothModesAndKeepsTheMiddleLineInPlace() throws {

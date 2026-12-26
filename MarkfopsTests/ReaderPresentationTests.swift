@@ -327,6 +327,16 @@ final class ReaderPresentationTests: XCTestCase {
         )
     }
 
+    func testConsecutiveHeadingsStaySeparateSoEachDrawsItsRule() {
+        let text = "## A\n## B\nx"
+        let output = ReaderPresentation.build(text: text, sourceMap: MarkdownSourceMap.parse(text)).attributedString
+        var headings: [NSRange] = []
+        output.enumerateAttribute(.readerHeadingLevel, in: NSRange(location: 0, length: output.length)) { level, range, _ in
+            if level != nil { headings.append(range) }
+        }
+        XCTAssertEqual(headings, [NSRange(location: 0, length: 1), NSRange(location: 2, length: 1)])
+    }
+
     func testRevealedQuoteShowsItsMarkersInTheQuoteStyle() throws {
         let text = "> one\n> two\n"
         let revealed = build(text, reveal: [NSRange(location: 0, length: 11)])

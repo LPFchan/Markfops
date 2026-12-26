@@ -98,6 +98,45 @@ final class MarkdownSourceMapTests: XCTestCase {
         XCTAssertEqual(map.span(at: blank.location + 1)?.kind, .text)
     }
 
+    func testSetextHeadingEndsAtItsUnderlineWhenTextFollowsDirectly() throws {
+        for (text, body) in [
+            ("Title\n---\n- body\n", "body"),
+            ("Title\n===\nbody\n", "body"),
+            ("> Title\n> ---\n> body\n", "body"),
+            ("- Title\n  ---\n  body\n", "body"),
+        ] {
+            let map = MarkdownSourceMap.parse(text)
+            let underline = text.contains("===") ? "===" : "---"
+            let level = text.contains("===") ? 1 : 2
+            try assertRun(underline, kind: .heading(level: level), role: .syntax, in: map, text: text)
+            let heading = try XCTUnwrap(self.heading(in: map.span), text)
+            XCTAssertEqual(NSMaxRange(heading.range), NSMaxRange(try XCTUnwrap(range(of: underline, in: text))), text)
+            XCTAssertGreaterThan(try XCTUnwrap(range(of: body, in: text)).location, NSMaxRange(heading.range))
+        }
+    }
+
+    func testAnEmptyBulletUnderTextIsAnItemAndNotAHeadingUnderline() throws {
+        for text in ["para\n-", "para\n- ", "para\n- \n- next", "para\n* ", "para\n1. ", "> para\n> - "] {
+            let map = MarkdownSourceMap.parse(text)
+            XCTAssertNil(heading(in: map.span), text)
+            XCTAssertEqual(map.headings, [], text)
+            let line = (text as NSString).range(of: "\n").location + (text.hasPrefix(">") ? 3 : 1)
+            guard case .listItem = map.span(at: line)?.kind else {
+                XCTFail("no item in \(text)")
+                continue
+            }
+        }
+        // Text right below an empty item is not part of it.
+        let below = MarkdownSourceMap.parse("- \nbody")
+        XCTAssertEqual(below.span.children.count, 2)
+        XCTAssertEqual(MarkdownSourceMap.parse("Title\n--").headings.count, 1, "two dashes still underline")
+    }
+
+    private func heading(in span: MarkdownSourceMap.Span) -> MarkdownSourceMap.Span? {
+        if case .heading = span.kind, span.role == .content, span.range.length > 0 { return span }
+        return span.children.lazy.compactMap(heading(in:)).first
+    }
+
     func testBlockSpansEndingBeforeBlankLinesRemainInMap() throws {
         let text = "- item\n\n---\n\nAfter\n"
         let map = MarkdownSourceMap.parse(text)

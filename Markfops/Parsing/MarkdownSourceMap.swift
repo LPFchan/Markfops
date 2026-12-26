@@ -139,7 +139,7 @@ struct MarkdownSourceMap {
     static func parse(_ text: String) -> MarkdownSourceMap {
         let source = SourceText(text)
         let frontMatter = MarkdownFrontMatter.extract(from: text)
-        let parserSource = fillingEmptyNestedItems(in: frontMatter?.bodySource ?? text)
+        let parserSource = fillingEmptyItems(in: frontMatter?.bodySource ?? text)
 
         var topLevelBuilders: [SpanBuilder] = []
         var headingRecords: [(lineNumber: Int, level: Int, title: String)] = []
@@ -184,12 +184,18 @@ struct MarkdownSourceMap {
                         switch event {
                         case CMARK_EVENT_ENTER:
                             let parent = stack.last?.node
-                            let location = source.location(
+                            var location = source.location(
                                 startLine: Int(cmark_node_get_start_line(node)),
                                 startColumn: Int(cmark_node_get_start_column(node)),
                                 endLine: Int(cmark_node_get_end_line(node)),
                                 endColumn: Int(cmark_node_get_end_column(node))
                             )
+                            if cmark_node_get_type(node) == CMARK_NODE_HEADING, let parsed = location {
+                                location = source.endingAtSetextUnderline(
+                                    parsed,
+                                    level: Int(cmark_node_get_heading_level(node))
+                                )
+                            }
                             let parsedKind: Kind?
                             if let location {
                                 parsedKind = Self.kind(
@@ -244,7 +250,7 @@ struct MarkdownSourceMap {
                             let quoteDepth = 1 + stack.filter { cmark_node_get_type($0.node) == CMARK_NODE_BLOCK_QUOTE }.count
                             addSyntaxChildren(to: builder, source: source, quoteDepth: quoteDepth)
 
-                            if case let .heading(level) = builder.kind {
+                            if case let .heading(level) = builder.kind, builder.range.length > 0 {
                                 let title = plainText(in: builder)
                                     .trimmingCharacters(in: .whitespacesAndNewlines)
                                 if !title.isEmpty {
@@ -313,22 +319,30 @@ struct MarkdownSourceMap {
         )
     }
 
-    private static let emptyNestedItem = try! NSRegularExpression(
-        pattern: #"^[ \t>]*[ \t](?:[-+*]|1[.)])[ \t]+$"#,
+    private static let emptyItem = try! NSRegularExpression(
+        pattern: #"^[ \t>]*(?:[-+*]|1[.)])[ \t]+$"#,
+        options: [.anchorsMatchLines]
+    )
+    private static let loneDash = try! NSRegularExpression(
+        pattern: #"^[ \t>]*-$"#,
         options: [.anchorsMatchLines]
     )
 
-    /// Markdown reads an indented `- ` with nothing after it as part of the
-    /// text above (an underline that makes it a heading), and as a nested item
-    /// once it has content. The map treats it as that item from the start, so
-    /// nesting a new item does not flash a heading. The filler goes to the
+    /// Markdown reads a `-` with nothing after it as part of the text above
+    /// (an underline that makes it a heading), and as an item once it has
+    /// content. The map treats it as that item from the start, so starting a
+    /// list right under text does not flash a heading. The filler goes to the
     /// parser only: it sits past the line's end, where source positions clamp.
-    private static func fillingEmptyNestedItems(in text: String) -> String {
-        emptyNestedItem.stringByReplacingMatches(
-            in: text,
-            range: NSRange(location: 0, length: (text as NSString).length),
-            withTemplate: "$0x"
-        )
+    /// It is a heading because, unlike text, that does not pull the line below
+    /// into the item.
+    private static func fillingEmptyItems(in text: String) -> String {
+        [(emptyItem, "$0# x"), (loneDash, "$0 # x")].reduce(text) { text, filler in
+            filler.0.stringByReplacingMatches(
+                in: text,
+                range: NSRange(location: 0, length: (text as NSString).length),
+                withTemplate: filler.1
+            )
+        }
     }
 
     private init(
@@ -599,12 +613,13 @@ struct MarkdownSourceMap {
     private static func addHeadingSyntax(to builder: SpanBuilder, level: Int, source: SourceText) {
         guard builder.location.startLine == builder.location.endLine else {
             let line = source.line(builder.location.endLine)
-            let start = line.startByte + line.leadingWhitespaceCount(in: source.bytes)
-            let end = line.contentEnd(in: source.bytes)
-            guard start < end else { return }
-            let expected = level == 1 ? ascii("=") : ascii("-")
-            guard line.isSetextUnderline(in: source.bytes, expected: expected) else { return }
-            builder.addSyntax(utf8Start: start, utf8End: end, kind: builder.kind, source: source)
+            guard let underline = line.setextUnderline(in: source.bytes, level: level) else { return }
+            builder.addSyntax(
+                utf8Start: underline.lowerBound,
+                utf8End: underline.upperBound,
+                kind: builder.kind,
+                source: source
+            )
             return
         }
 
@@ -1028,23 +1043,20 @@ private struct SourceText {
             return end
         }
 
-        func leadingWhitespaceCount(in bytes: Data) -> Int {
-            var index = startByte
-            let end = contentEnd(in: bytes)
-            while index < end, bytes[index] == 0x20 || bytes[index] == 0x09 {
-                index += 1
+        /// The bytes of this line's setext underline, without the indent or
+        /// quote markers before it and the whitespace after it.
+        func setextUnderline(in bytes: Data, level: Int) -> Range<Int>? {
+            var start = startByte
+            var end = contentEnd(in: bytes)
+            while start < end, [0x20, 0x09, ascii(">")].contains(bytes[start]) {
+                start += 1
             }
-            return index - startByte
-        }
-
-        func isSetextUnderline(in bytes: Data, expected: UInt8) -> Bool {
-            let start = startByte + leadingWhitespaceCount(in: bytes)
-            let end = contentEnd(in: bytes)
-            guard start < end else { return false }
-            for byte in bytes[start..<end] where byte != expected {
-                return false
+            while end > start, [0x20, 0x09].contains(bytes[end - 1]) {
+                end -= 1
             }
-            return true
+            let expected = level == 1 ? ascii("=") : ascii("-")
+            guard start < end, bytes[start..<end].allSatisfy({ $0 == expected }) else { return nil }
+            return start..<end
         }
     }
 
@@ -1153,6 +1165,24 @@ private struct SourceText {
             endLine: resolvedEndLine,
             utf8Start: startByte,
             utf8End: endByte
+        )
+    }
+
+    /// cmark ends a setext heading on the line after its underline when that
+    /// line holds text, which would style the line as part of the heading.
+    func endingAtSetextUnderline(_ location: SourceLocation, level: Int) -> SourceLocation {
+        guard location.startLine < location.endLine,
+              let endLine = ((location.startLine + 1)...location.endLine).first(where: {
+                  line($0).setextUnderline(in: bytes, level: level) != nil
+              }) else { return location }
+        let utf8End = line(endLine).contentEnd(in: bytes)
+        guard let range = range(utf8Start: location.utf8Start, utf8End: utf8End) else { return location }
+        return SourceLocation(
+            range: range,
+            startLine: location.startLine,
+            endLine: endLine,
+            utf8Start: location.utf8Start,
+            utf8End: utf8End
         )
     }
 

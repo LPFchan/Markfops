@@ -200,6 +200,7 @@ final class ReaderNSTextView: NSTextView {
     /// heading's newline before them.
     override var typingAttributes: [NSAttributedString.Key: Any] {
         get {
+            if let compositionAttributes { return compositionAttributes }
             if let attributes = (layoutManager as? ReaderLayoutManager)?.emptyLastLineAttributes,
                selectedRange().length == 0,
                selectedRange().location == textStorage?.length {
@@ -209,6 +210,11 @@ final class ReaderNSTextView: NSTextView {
         }
         set { super.typingAttributes = newValue }
     }
+
+    /// The style of the composition in progress. AppKit starts a composition
+    /// where the last one ended with the style it saved before that one, but
+    /// the commit in between can turn the line into another kind of block.
+    var compositionAttributes: [NSAttributedString.Key: Any]?
 
     /// The caret's height as a multiple of its font's natural line height.
     /// Reader lines are much taller than their text, and a caret spanning the
@@ -275,6 +281,7 @@ final class ReaderNSTextView: NSTextView {
         super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
         isUpdatingMarkedText = false
         if !hasMarkedText() {
+            compositionAttributes = nil
             onCompositionEnd?()
         }
     }
@@ -361,6 +368,7 @@ final class ReaderNSTextView: NSTextView {
         super.unmarkText()
         isUpdatingMarkedText = false
         isCommittingComposition = false
+        compositionAttributes = nil
     }
 
     /// Centers a column of at most maxContentWidth by widening the side insets.
@@ -1430,7 +1438,33 @@ struct ReaderView: NSViewRepresentable {
                 return false
             }
             compositionSourceRange = sourceRange
+            textView?.compositionAttributes = compositionAttributes(at: readerRange.location, in: presentation)
             return true
+        }
+
+        /// The style of the text a composition at `caret` continues: the
+        /// character before it, or the one after it at a line start. A revealed
+        /// marker's dimming and gutter kern are not for the text after it. Nil
+        /// on the empty last line, which has its own style.
+        private func compositionAttributes(
+            at caret: Int,
+            in presentation: ReaderPresentation
+        ) -> [NSAttributedString.Key: Any]? {
+            guard let storage = textView?.textStorage, storage.length > 0 else { return nil }
+            let startsLine = caret == 0 || (storage.string as NSString).character(at: caret - 1) == 0x0A
+            if startsLine, caret == storage.length { return nil }
+            let source = startsLine ? caret : caret - 1
+            var attributes = storage.attributes(at: source, effectiveRange: nil)
+            attributes[.attachment] = nil
+            attributes[.kern] = nil
+            let marker = presentation.offsetMap.records.first {
+                $0.role == .syntax && NSLocationInRange(source, $0.readerRange)
+            }
+            switch marker?.kind {
+            case .listItem, .heading: attributes[.foregroundColor] = theme.bodyColor
+            default: break
+            }
+            return attributes
         }
 
         func commitComposition(_ string: String, readerRange: NSRange) {

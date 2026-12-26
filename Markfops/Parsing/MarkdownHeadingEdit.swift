@@ -7,8 +7,9 @@ enum MarkdownHeadingEdit {
     /// An ATX prefix: up to three spaces, one to six hashes, and the
     /// whitespace binding them to the content (or the end of the line).
     private static let atxPrefix = try! NSRegularExpression(pattern: #"^ {0,3}(#{1,6})([ \t]+|$)"#)
-    /// A setext underline, which makes the line above it a heading.
-    private static let setextUnderline = try! NSRegularExpression(pattern: #"^ {0,3}(?:=+|-+)[ \t]*$"#)
+    /// A setext underline, which makes the line above it a heading. A single
+    /// `-` is an empty list item instead, as in `MarkdownSourceMap`.
+    private static let setextUnderline = try! NSRegularExpression(pattern: #"^ {0,3}(?:=+|-{2,})[ \t]*$"#)
 
     private struct Line {
         let content: NSRange
