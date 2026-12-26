@@ -139,7 +139,7 @@ struct MarkdownSourceMap {
     static func parse(_ text: String) -> MarkdownSourceMap {
         let source = SourceText(text)
         let frontMatter = MarkdownFrontMatter.extract(from: text)
-        let parserSource = frontMatter?.bodySource ?? text
+        let parserSource = fillingEmptyNestedItems(in: frontMatter?.bodySource ?? text)
 
         var topLevelBuilders: [SpanBuilder] = []
         var headingRecords: [(lineNumber: Int, level: Int, title: String)] = []
@@ -310,6 +310,24 @@ struct MarkdownSourceMap {
             root: root,
             utf16Length: source.utf16Length,
             extractedHeadings: headings
+        )
+    }
+
+    private static let emptyNestedItem = try! NSRegularExpression(
+        pattern: #"^[ \t>]*[ \t](?:[-+*]|1[.)])[ \t]+$"#,
+        options: [.anchorsMatchLines]
+    )
+
+    /// Markdown reads an indented `- ` with nothing after it as part of the
+    /// text above (an underline that makes it a heading), and as a nested item
+    /// once it has content. The map treats it as that item from the start, so
+    /// nesting a new item does not flash a heading. The filler goes to the
+    /// parser only: it sits past the line's end, where source positions clamp.
+    private static func fillingEmptyNestedItems(in text: String) -> String {
+        emptyNestedItem.stringByReplacingMatches(
+            in: text,
+            range: NSRange(location: 0, length: (text as NSString).length),
+            withTemplate: "$0x"
         )
     }
 

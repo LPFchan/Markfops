@@ -21,18 +21,25 @@ struct ReaderTheme {
     var contentInsets: NSEdgeInsets
     var maxContentWidth: CGFloat
 
-    static var `default`: ReaderTheme {
-        ReaderTheme(
-            bodyFontSize: 16,
-            bodyColor: .textColor,
-            backgroundColor: .textBackgroundColor,
-            secondaryColor: .secondaryLabelColor,
-            linkColor: .linkColor,
-            codeBackgroundColor: NSColor.textColor.withAlphaComponent(0.06),
-            separatorColor: .separatorColor,
-            contentInsets: NSEdgeInsets(top: 40, left: 32, bottom: 80, right: 32),
-            maxContentWidth: 780
-        )
+    static var `default`: ReaderTheme { ReaderTheme(bodyFontSize: 16) }
+
+    /// The theme for an editor font size. Body text is one point larger than
+    /// the editor's, so both modes take the same step when the size changes.
+    init(editorFontSize: CGFloat) {
+        self.init(bodyFontSize: editorFontSize + 1)
+    }
+
+    /// The column widens with the text, so a line holds the same amount of it.
+    private init(bodyFontSize: CGFloat) {
+        self.bodyFontSize = bodyFontSize
+        bodyColor = .textColor
+        backgroundColor = .textBackgroundColor
+        secondaryColor = .secondaryLabelColor
+        linkColor = .linkColor
+        codeBackgroundColor = NSColor.textColor.withAlphaComponent(0.06)
+        separatorColor = .separatorColor
+        contentInsets = NSEdgeInsets(top: 40, left: 32, bottom: 80, right: 32)
+        maxContentWidth = 780 * bodyFontSize / 16
     }
 }
 

@@ -318,6 +318,32 @@ final class MarkdownNSTextView: NSTextView {
         scrollRangeToVisible(edit.selection)
     }
 
+    override func insertTab(_ sender: Any?) {
+        if !changeListDepth(.deeper) { super.insertTab(sender) }
+    }
+
+    override func insertBacktab(_ sender: Any?) {
+        if !changeListDepth(.shallower) { super.insertBacktab(sender) }
+    }
+
+    /// Moves the selected list items one level. Returns false outside a list.
+    private func changeListDepth(_ direction: MarkdownListDepth.Direction) -> Bool {
+        guard !hasMarkedText(),
+              let edit = MarkdownListDepth.edit(
+                  in: string as NSString,
+                  sourceMap: MarkdownSourceMap.parse(string),
+                  selection: selectedRange(),
+                  direction: direction
+              ) else { return false }
+        guard edit.range.length > 0,
+              shouldChangeText(in: edit.range, replacementString: edit.replacement) else { return true }
+        replaceCharacters(in: edit.range, with: edit.replacement)
+        didChangeText()
+        setSelectedRange(edit.selection)
+        scrollRangeToVisible(edit.selection)
+        return true
+    }
+
     @discardableResult
     func applySourceEdit(in range: NSRange, with replacement: String) -> Bool {
         guard range.location != NSNotFound,
@@ -551,6 +577,9 @@ struct EditorView: NSViewRepresentable {
         if becameActive {
             context.coordinator.scheduleFocusIfAppropriate()
         }
+        let zoomAnchor = isActive && textView.configuration.fontSize != configuration.fontSize
+            ? textView.viewportAnchor()
+            : nil
         let highlightingConfigurationChanged = context.coordinator.highlighter.updateConfiguration(configuration)
         let configurationSignpost = TabSwitchProfiler.beginInterval(
             "Editor Configuration",
@@ -587,6 +616,10 @@ struct EditorView: NSViewRepresentable {
                 "Syntax Highlight",
                 signpostID: highlightSignpost
             )
+        }
+
+        if let zoomAnchor {
+            textView.restoreViewport(to: zoomAnchor)
         }
 
         // Scroll to specific line if requested

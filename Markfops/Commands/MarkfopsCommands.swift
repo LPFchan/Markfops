@@ -203,7 +203,7 @@ struct MarkfopsCommands: Commands {
                 let size = UserDefaults.standard.double(forKey: "editorFontSize")
                 UserDefaults.standard.set(min((size > 0 ? size : 15) + 1, 32), forKey: "editorFontSize")
             }
-            .keyboardShortcut("=", modifiers: .command)
+            .keyboardShortcut("+", modifiers: .command)
 
             Button("Decrease Font Size") {
                 let size = UserDefaults.standard.double(forKey: "editorFontSize")

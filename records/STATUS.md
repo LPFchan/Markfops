@@ -6,7 +6,7 @@ Do not use it as a transcript or a scratchpad.
 
 ## Snapshot
 
-- Last updated: 2026-12-03
+- Last updated: 2026-12-26
 - Overall posture: `active`
 - Current focus: formatted mode is editable through the source map (`DEC-20260910-001`); slices 4a through 5d landed; next is the morph tuning pass and the formatted-mode gap list
 - Highest-priority blocker: none; the public `1.2.4` DMG and Sparkle update are verified
@@ -42,6 +42,11 @@ Markfops is a working native macOS Markdown app with XcodeGen project generation
 - Related ids: `DEC-20260409-002`, `DEC-20260409-003`, `DEC-20260909-001`, `RSH-20260909-001`, `IBX-20260409-001`, `IBX-20260409-002`, `IBX-20260409-003`, `IBX-20260409-004`
 
 ## Recent Changes To Project Reality
+
+- Date: 2026-12-26
+  - Change: Command-plus and Command-minus resize formatted mode together with edit mode, and Tab and Shift-Tab change the depth of list items in both; an indented bullet with nothing after it counts as a nested item instead of a heading underline (not released yet)
+  - Why it matters: formatted mode ignored the font size, Command-Shift-equals did nothing, and lists could only be nested by typing spaces
+  - Related ids: `DEC-20260910-001`
 
 - Date: 2026-12-03
   - Change: `1.2.4` shipped the edit-mode deletion redraw fix (`MarkdownNSTextView.viewWillDraw()` fills pending TextKit 1 layout holes inside the visible viewport before `draw(_:)` starts) with its public DMG and signed Sparkle update verified

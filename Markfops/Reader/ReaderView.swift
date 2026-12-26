@@ -133,6 +133,9 @@ final class ReaderNSTextView: NSTextView {
     /// Enter is decided by the coordinator: a newline, the next list item,
     /// or the next quote line (`ReaderNewline`).
     var onInsertNewline: (() -> Void)?
+    /// Tab and Shift-Tab move list items one level; the coordinator returns
+    /// false outside a list, where the keys keep their usual meaning.
+    var onChangeListDepth: ((MarkdownListDepth.Direction) -> Bool)?
     /// Command-B and Command-I wrap the selection's source range in Markdown
     /// delimiters; the coordinator routes the edit like any other.
     var onWrapSelection: ((_ prefix: String, _ suffix: String) -> Void)?
@@ -282,6 +285,16 @@ final class ReaderNSTextView: NSTextView {
             return
         }
         onInsertNewline()
+    }
+
+    override func insertTab(_ sender: Any?) {
+        if !hasMarkedText(), onChangeListDepth?(.deeper) == true { return }
+        super.insertTab(sender)
+    }
+
+    override func insertBacktab(_ sender: Any?) {
+        if !hasMarkedText(), onChangeListDepth?(.shallower) == true { return }
+        super.insertBacktab(sender)
     }
 
     /// Mirrors the editor's shortcuts so the same keys format in both modes.
@@ -451,6 +464,9 @@ struct ReaderView: NSViewRepresentable {
         textView.onInsertNewline = { [weak coordinator = context.coordinator] in
             coordinator?.insertNewline()
         }
+        textView.onChangeListDepth = { [weak coordinator = context.coordinator] direction in
+            coordinator?.changeListDepth(direction) ?? false
+        }
         textView.onWrapSelection = { [weak coordinator = context.coordinator] prefix, suffix in
             coordinator?.wrapSelection(prefix: prefix, suffix: suffix)
         }
@@ -483,6 +499,9 @@ struct ReaderView: NSViewRepresentable {
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         guard let textView = scrollView.documentView as? ReaderNSTextView else { return }
         let becameActive = isActive && !context.coordinator.isActive
+        let zoomAnchor = isActive && !becameActive && textView.readerTheme.bodyFontSize != theme.bodyFontSize
+            ? textView.viewportAnchor()
+            : nil
 
         scrollView.isHidden = !(isVisible ?? isActive)
         context.coordinator.document = document
@@ -498,6 +517,9 @@ struct ReaderView: NSViewRepresentable {
 
         if isActive {
             context.coordinator.rebuildIfNeeded(themeKey: themeKey)
+            if let zoomAnchor {
+                textView.restoreViewport(to: zoomAnchor)
+            }
             if becameActive {
                 context.coordinator.scheduleFocusIfAppropriate()
             }
@@ -516,6 +538,7 @@ struct ReaderView: NSViewRepresentable {
             textView.onCompositionCommit = nil
             textView.onCompositionEnd = nil
             textView.onInsertNewline = nil
+            textView.onChangeListDepth = nil
             textView.onWrapSelection = nil
             textView.onApplyHeading = nil
             if textView.delegate === coordinator {
@@ -1209,6 +1232,38 @@ struct ReaderView: NSViewRepresentable {
                 sourceSelection: edit.selection,
                 transition: transition
             )
+        }
+
+        /// Moves the selected list items one level deeper or shallower and
+        /// slides them there. Returns false when the selection is not in a list.
+        func changeListDepth(_ direction: MarkdownListDepth.Direction) -> Bool {
+            guard let textView, let presentation, let sourceMap else { return false }
+            let readerRange = textView.selectedRange()
+            // Only line starts are rewritten, so a selection holding a bullet
+            // or image, which has no exact source range, still has usable ends.
+            let start = presentation.offsetMap.sourceInsertionOffset(forReaderOffset: readerRange.location)
+            let end = readerRange.length == 0
+                ? start
+                : max(start, presentation.offsetMap.sourceInsertionOffset(forReaderOffset: NSMaxRange(readerRange)))
+            guard let edit = MarkdownListDepth.edit(
+                in: document.rawText as NSString,
+                sourceMap: sourceMap,
+                selection: NSRange(location: start, length: end - start),
+                direction: direction
+            ) else { return false }
+            guard edit.range.length > 0 else { return true }
+            routeSourceEdit(
+                sourceRange: edit.range,
+                replacement: edit.replacement,
+                readerRange: readerRange,
+                sourceSelection: edit.selection,
+                transition: RoutedEditTransition(
+                    oldRange: edit.range,
+                    newRange: edit.newRange,
+                    newOffset: edit.newOffset(forOldOffset:)
+                )
+            )
+            return true
         }
 
         /// Wraps the selection's source range in `prefix` and `suffix`, or
