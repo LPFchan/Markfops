@@ -271,14 +271,12 @@ final class ReaderLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
 
             guard let quoteRect = self.textBox(forGlyphRange: glyphRange, origin: origin) else { return }
 
-            // The bar spans the quote's own 0.25 em spacing on both ends.
-            let verticalPadding = self.theme.bodyFontSize * 0.25
             self.theme.separatorColor.setFill()
             NSRect(
                 x: quoteRect.minX,
-                y: quoteRect.minY - verticalPadding,
+                y: quoteRect.minY,
                 width: 4,
-                height: quoteRect.height + verticalPadding * 2
+                height: quoteRect.height
             ).fill()
         }
     }
@@ -301,7 +299,7 @@ final class ReaderLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
             let glyphRange = self.glyphRange(forCharacterRange: fullRange, actualCharacterRange: nil)
             guard glyphRange.length > 0 else { return }
 
-            // The rule sits under the heading's own 0.5 em spacing after.
+            // The rule sits under the heading, inside its own spacing after.
             self.drawRule(
                 belowGlyphRange: glyphRange,
                 offset: self.theme.bodyFontSize * 0.5,
