@@ -748,6 +748,53 @@ final class FormattedEditingContainerTests: XCTestCase {
         }
     }
 
+    func testARebuildDuringACompositionKeepsIt() throws {
+        let anywhere = NSRange(location: NSNotFound, length: 0)
+        let changes: [(String, (Host) -> Void)] = [
+            ("appearance", { $0.window.appearance = NSAppearance(named: .darkAqua) }),
+            ("lines added above", { $0.document.rawText = "외부\n" + $0.document.rawText }),
+            ("lines added below", { $0.document.rawText += "\n끝" }),
+            ("lines added above and below", { $0.document.rawText = "외부\n" + $0.document.rawText + "\n끝" }),
+            ("its line and others edited", {
+                $0.document.rawText = "외부\n" + $0.document.rawText.replacingOccurrences(of: "- 시", with: "- 새 시") + "\n끝"
+            }),
+            ("its line edited and one added right above", {
+                $0.document.rawText = $0.document.rawText.replacingOccurrences(of: "- 시", with: "- 외부\n- 새 시")
+            }),
+            ("the line above it deleted", {
+                $0.document.rawText = $0.document.rawText.replacingOccurrences(of: "- 위\n", with: "") + "\n끝"
+            }),
+        ]
+        for (name, change) in changes {
+            for selected in [0, 1] {
+                let host = try makeHost(text: "- 위\n- 시놀로A\n- SSD")
+                host.window.appearance = NSAppearance(named: .aqua)
+                host.pump(seconds: 0.1)
+                let place = try host.readerRange(of: "A")
+                host.reader.setSelectedRange(NSRange(location: place.location, length: selected))
+                host.reader.setMarkedText("지", selectedRange: NSRange(location: 1, length: 0), replacementRange: anywhere)
+                let presentation = host.document.sharedReaderBridge.morphPresentation()?.attributedString
+                change(host)
+                host.pump(seconds: 0.3)
+                let label = "\(name), \(selected) selected"
+                XCTAssertFalse(presentation === host.document.sharedReaderBridge.morphPresentation()?.attributedString, "\(label): rebuilt")
+                XCTAssertTrue(host.reader.hasMarkedText(), label)
+                let composed = selected == 0 ? "시놀로지A" : "시놀로지"
+                XCTAssertTrue(host.reader.string.contains(composed + "\n"), "\(label): \(host.reader.string)")
+
+                // The input method goes on with the same syllable.
+                host.reader.setMarkedText("집", selectedRange: NSRange(location: 1, length: 0), replacementRange: anywhere)
+                let expected = host.document.rawText.replacingOccurrences(
+                    of: "시놀로A",
+                    with: selected == 0 ? "시놀로집A" : "시놀로집"
+                )
+                host.reader.insertText("집", replacementRange: anywhere)
+                XCTAssertEqual(host.document.rawText, expected, label)
+                XCTAssertEqual(host.coordinator.refusedEditCount, 0, label)
+            }
+        }
+    }
+
     func testFontSizeResizesBothModesAndKeepsTheMiddleLineInPlace() throws {
         let text = (0..<200).map { "Paragraph \($0) with enough words to wrap when the text gets bigger." }.joined(separator: "\n\n")
         for mode in [EditMode.preview, .edit] {

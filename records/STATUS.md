@@ -44,6 +44,11 @@ Markfops is a working native macOS Markdown app with XcodeGen project generation
 ## Recent Changes To Project Reality
 
 - Date: 2026-12-26
+  - Change: a formatted-mode rebuild during an input-method composition (appearance, font size, or an outside file change) puts the unfinished syllable back at the same source position, still composing
+  - Why it matters: the rebuild dropped the syllable from the view until the next keystroke
+  - Related ids: `DEC-20260910-001`
+
+- Date: 2026-12-26
   - Change: `1.3.1` shipped with its public DMG and signed Sparkle update verified: formatted mode reads an empty `-` right under text as a list item instead of a heading underline, ends an underlined heading at its underline, styles each composed syllable after the line it is on, and draws a rule under each of several consecutive headings; every line of paragraph, list, and quote text has one height, and gaps come only from empty lines, headings, breaks, and panels
   - Why it matters: starting a list under a line of text turned that line and the next item into headings, Korean input showed a heading-sized syllable, and line pitch changed from block to block
   - Related ids: `DEC-20260910-001`

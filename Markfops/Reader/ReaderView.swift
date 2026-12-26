@@ -362,6 +362,20 @@ final class ReaderNSTextView: NSTextView {
         onCompositionCommit(composed, composedRange)
     }
 
+    /// Takes the composition in progress out of the view without committing
+    /// it, so a rebuild can put it back: its text and the selection inside it.
+    func takeComposition() -> (string: String, selection: NSRange)? {
+        guard hasMarkedText() else { return nil }
+        let marked = markedRange()
+        let selected = selectedRange()
+        let composition = (
+            (string as NSString).substring(with: marked),
+            NSRange(location: max(0, selected.location - marked.location), length: selected.length)
+        )
+        clearMarkedText()
+        return composition
+    }
+
     private func clearMarkedText() {
         isCommittingComposition = true
         isUpdatingMarkedText = true
@@ -567,6 +581,8 @@ struct ReaderView: NSViewRepresentable {
         private(set) var sourceMap: MarkdownSourceMap?
         var lastDocumentID: UUID?
         var lastTextRevision: UInt64?
+        /// The source of the build on screen.
+        private var lastSourceText = ""
         var lastThemeKey: String?
         /// Source ranges whose syntax the current build shows in place.
         private(set) var revealedSourceRanges: [NSRange] = []
@@ -701,7 +717,19 @@ struct ReaderView: NSViewRepresentable {
             let map = textUnchanged && sourceMap != nil
                 ? sourceMap!
                 : MarkdownSourceMap.parse(document.rawText)
-            let sourceCursor = requestedCursor.map {
+            // The appearance, the font size, or the file can change while a
+            // syllable is being composed. It is not in the source yet, so it is
+            // lifted out here and composed again at the same place below.
+            var composition = textView?.takeComposition()
+            var composedRange = NSRange(location: 0, length: 0)
+            if composition != nil {
+                if lastDocumentID == document.id, let compositionSourceRange {
+                    composedRange = Self.shift(compositionSourceRange, from: lastSourceText, to: document.rawText)
+                } else {
+                    composition = nil
+                }
+            }
+            let sourceCursor = (composition == nil ? requestedCursor : composedRange.location).map {
                 max(0, min($0, (document.rawText as NSString).length))
             }
             let previousReveal = revealedSourceRanges
@@ -734,6 +762,7 @@ struct ReaderView: NSViewRepresentable {
             presentation = built
             lastDocumentID = document.id
             lastTextRevision = document.textRevision
+            lastSourceText = document.rawText
             lastThemeKey = themeKey
             lastRevealedSourceRanges = revealedSourceRanges
             compositionSourceRange = nil
@@ -744,6 +773,15 @@ struct ReaderView: NSViewRepresentable {
                 isApplyingPresentation = true
                 textView.setSelectedRange(NSRange(location: readerOffset, length: 0))
                 isApplyingPresentation = false
+            }
+            if let composition, let textView {
+                let start = built.offsetMap.readerOffset(forSourceOffset: composedRange.location)
+                let end = built.offsetMap.readerOffset(forSourceOffset: NSMaxRange(composedRange))
+                textView.setMarkedText(
+                    composition.string,
+                    selectedRange: composition.selection,
+                    replacementRange: NSRange(location: start, length: end - start)
+                )
             }
             if let prepared {
                 startRevealTransition(from: prepared.before, built: built, sourceRanges: prepared.sourceRanges)
@@ -910,6 +948,64 @@ struct ReaderView: NSViewRepresentable {
             )
             storage.endEditing()
             textView.updateReaderLayoutMetrics()
+        }
+
+        /// Where `range` of `old` is in `new`, which can differ from it in many
+        /// places. An offset keeps its column in its line. When the line itself
+        /// changed, it stays with the text around it in the line that took its
+        /// place.
+        private static func shift(_ range: NSRange, from old: String, to new: String) -> NSRange {
+            guard old != new else { return range }
+            let oldLines = (old as NSString).components(separatedBy: "\n")
+            let newLines = (new as NSString).components(separatedBy: "\n")
+            let difference = newLines.difference(from: oldLines)
+            var removed = IndexSet(), inserted = IndexSet()
+            for change in difference {
+                switch change {
+                case let .remove(offset, _, _): removed.insert(offset)
+                case let .insert(offset, _, _): inserted.insert(offset)
+                }
+            }
+            func shift(_ offset: Int) -> Int {
+                var line = 0, column = offset
+                while line < oldLines.count - 1, column > oldLines[line].utf16.count {
+                    column -= oldLines[line].utf16.count + 1
+                    line += 1
+                }
+                // The kept lines pair up in order; count those above this one.
+                let keptAbove = line - removed.count(in: 0..<line)
+                var target = 0, kept = 0
+                while target < newLines.count, kept < keptAbove {
+                    if !inserted.contains(target) { kept += 1 }
+                    target += 1
+                }
+                if removed.contains(line) {
+                    // Of the new lines in this place, the most similar one is
+                    // this line edited; the others were added around it.
+                    let old = oldLines[line] as NSString
+                    var (prefix, suffix) = (0, 0)
+                    var candidate = target
+                    while inserted.contains(candidate) {
+                        let common = commonAffixes(old, newLines[candidate] as NSString)
+                        if common.prefix + common.suffix > prefix + suffix {
+                            (prefix, suffix) = common
+                            target = candidate
+                        }
+                        candidate += 1
+                    }
+                    let taken = inserted.contains(target) ? newLines[target] : ""
+                    if column > prefix {
+                        let length = oldLines[line].utf16.count
+                        column = column >= length - suffix ? column + taken.utf16.count - length : prefix
+                    }
+                } else {
+                    while inserted.contains(target) { target += 1 }
+                }
+                let start = newLines.prefix(target).reduce(0) { $0 + $1.utf16.count + 1 }
+                return min(start + column, new.utf16.count)
+            }
+            let start = shift(range.location)
+            return NSRange(location: start, length: max(0, shift(NSMaxRange(range)) - start))
         }
 
         /// UTF-16 lengths of the common prefix and suffix, never splitting a
