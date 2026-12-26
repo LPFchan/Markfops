@@ -391,6 +391,18 @@ final class MarkdownSourceMapTests: XCTestCase {
         XCTAssertEqual(coordinator.lastActiveWindowID, second.id)
     }
 
+    func testDocumentWindowIsRecognizedAfterItsAutosaveNameIsReplaced() {
+        let coordinator = makeTestCoordinator()
+        let session = coordinator.session(for: UUID())!
+        let documentWindow = NSWindow()
+        let settingsWindow = NSWindow()
+        coordinator.registerWindow(id: session.id, window: documentWindow)
+        documentWindow.setFrameAutosaveName("document-AppWindow-test")
+
+        XCTAssertTrue(coordinator.ownsWindow(documentWindow))
+        XCTAssertFalse(coordinator.ownsWindow(settingsWindow))
+    }
+
     func testWindowRegistrationReplaysPendingFocusOnce() {
         let coordinator = makeTestCoordinator()
         let session = coordinator.session(for: UUID())!
