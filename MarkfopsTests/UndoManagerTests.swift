@@ -4,6 +4,7 @@ import SwiftUI
 import XCTest
 @testable import Markfops
 
+@MainActor
 final class UndoManagerTests: XCTestCase {
     func testHeadingNavigationUsesUTF16RangeForUnicodeText() {
         let heading = "## GPIO (XIAO ESP32-S3) 🔌"
@@ -559,6 +560,7 @@ private struct HostedDocumentContent: View {
     }
 }
 
+@MainActor
 @Observable
 private final class HostedTabSelection {
     let documents: [Markfops.Document]

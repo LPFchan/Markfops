@@ -35,10 +35,16 @@ final class MorphGlyphLayer: CALayer {
 
     override func draw(in context: CGContext) {
         guard let text else { return }
-        (appearance ?? NSApp.effectiveAppearance).performAsCurrentDrawingAppearance {
+        let baselineOffset = descent
+        let drawLine = {
             let line = CTLineCreateWithAttributedString(text)
-            context.textPosition = CGPoint(x: 0, y: descent)
+            context.textPosition = CGPoint(x: 0, y: baselineOffset)
             CTLineDraw(line, context)
+        }
+        if let appearance {
+            appearance.performAsCurrentDrawingAppearance(drawLine)
+        } else {
+            drawLine()
         }
     }
 }

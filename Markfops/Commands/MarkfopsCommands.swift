@@ -76,13 +76,13 @@ struct MarkfopsCommands: Commands {
         CommandGroup(replacing: .saveItem) {
             Button("Save") {
                 guard let doc = store?.activeDocument else { return }
-                try? store?.save(doc)
+                store?.savePresentingError(doc)
             }
             .keyboardShortcut("s", modifiers: .command)
 
             Button("Save As…") {
                 guard let doc = store?.activeDocument else { return }
-                try? store?.saveAs(doc)
+                store?.saveAsPresentingError(doc)
             }
             .keyboardShortcut("s", modifiers: [.command, .shift])
 

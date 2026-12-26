@@ -242,6 +242,7 @@ final class ReaderNewlineTests: XCTestCase {
     }
 }
 
+@MainActor
 final class ReaderOffsetMapEditingTests: XCTestCase {
     private func presentation(_ text: String, reveal: [NSRange] = []) -> ReaderPresentation {
         ReaderPresentation.build(
@@ -436,7 +437,9 @@ final class ReaderOffsetMapEditingTests: XCTestCase {
 
 /// Hosts the real container offscreen in formatted mode and edits the reader.
 /// The window is never ordered front and no input events are synthesized.
+@MainActor
 final class FormattedEditingContainerTests: XCTestCase {
+    @MainActor
     private struct Host {
         let document: Markfops.Document
         let window: NSWindow
@@ -478,12 +481,12 @@ final class FormattedEditingContainerTests: XCTestCase {
 
     private var hosts: [Host] = []
 
-    override func tearDown() {
+    override func tearDown() async throws {
         for host in hosts {
             host.window.orderOut(nil)
         }
         hosts.removeAll()
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func makeHost(text: String, size: NSSize = NSSize(width: 900, height: 700)) throws -> Host {
@@ -913,17 +916,17 @@ final class FormattedEditingContainerTests: XCTestCase {
         host.placeCaret(at: 5)
         host.type("!")
         XCTAssertEqual(host.document.rawText, "Hello! world")
-        XCTAssertTrue(host.reader.tryToPerform(Selector(("undo:")), with: nil))
+        XCTAssertTrue(host.reader.tryToPerform(NSSelectorFromString("undo:"), with: nil))
         host.pump(seconds: 0.1)
         XCTAssertEqual(host.document.rawText, "Hello world")
         XCTAssertEqual(host.reader.string, "Hello world")
-        XCTAssertTrue(host.reader.tryToPerform(Selector(("redo:")), with: nil))
+        XCTAssertTrue(host.reader.tryToPerform(NSSelectorFromString("redo:"), with: nil))
         host.pump(seconds: 0.1)
         XCTAssertEqual(host.document.rawText, "Hello! world")
         XCTAssertEqual(host.reader.string, "Hello! world")
-        let undoItem = NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "")
+        let undoItem = NSMenuItem(title: "Undo", action: NSSelectorFromString("undo:"), keyEquivalent: "")
         XCTAssertTrue(host.reader.validateUserInterfaceItem(undoItem))
-        let redoItem = NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "")
+        let redoItem = NSMenuItem(title: "Redo", action: NSSelectorFromString("redo:"), keyEquivalent: "")
         XCTAssertFalse(host.reader.validateUserInterfaceItem(redoItem))
     }
 

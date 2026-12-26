@@ -3,6 +3,7 @@ import os.signpost
 
 /// Signposts for the tab-switch hot path. Record Markfops with Instruments' "Points of Interest"
 /// template and filter for the Markfops subsystem.
+@MainActor
 enum TabSwitchProfiler {
     private struct ActiveSwitch {
         let targetDocumentID: UUID

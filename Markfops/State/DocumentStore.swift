@@ -12,6 +12,7 @@ enum TabCloseScope {
 ///
 /// The store owns this object so a temporary SwiftUI subtree rebuild cannot forget which tabs
 /// have already paid the cost of creating their native surfaces.
+@MainActor
 @Observable
 final class DocumentSurfaceRegistry {
     private(set) var mountedDocumentIDs: Set<UUID> = []
@@ -29,6 +30,7 @@ final class DocumentSurfaceRegistry {
     }
 }
 
+@MainActor
 @Observable
 final class DocumentStore {
     enum SaveOutcome: Equatable {
@@ -56,7 +58,11 @@ final class DocumentStore {
     deinit {
         // A delayed recovery write must not outlive a test/application store and write after its
         // owner has gone away.
-        pendingRecoverySave?.cancel()
+        if Thread.isMainThread {
+            MainActor.assumeIsolated {
+                pendingRecoverySave?.cancel()
+            }
+        }
     }
 
     private(set) var documents: [Document] = []
@@ -188,6 +194,22 @@ final class DocumentStore {
         return .saved
     }
 
+    func savePresentingError(_ document: Document) {
+        do {
+            _ = try save(document)
+        } catch {
+            presentError(error)
+        }
+    }
+
+    func saveAsPresentingError(_ document: Document) {
+        do {
+            _ = try saveAs(document)
+        } catch {
+            presentError(error)
+        }
+    }
+
     // MARK: - Duplicate
 
     @discardableResult
@@ -224,7 +246,7 @@ final class DocumentStore {
 
     func rename(_ document: Document) {
         guard let currentURL = document.fileURL else {
-            try? saveAs(document)
+            saveAsPresentingError(document)
             return
         }
         let panel = NSSavePanel()
@@ -585,6 +607,7 @@ final class DocumentStore {
 
 /// One live document scene. A document is owned by exactly one session at a time; the
 /// coordinator, rather than SwiftUI view lifetime, owns the session's store.
+@MainActor
 final class DocumentWindowSession {
     let id: UUID
     let store: DocumentStore
@@ -600,6 +623,7 @@ final class DocumentWindowSession {
 ///
 /// This is deliberately the only owner of global open routing and recovery writes. Stores keep
 /// document-local editing operations, while this object handles ownership-changing operations.
+@MainActor
 @Observable
 final class DocumentCoordinator: NSObject, NSWindowDelegate {
     struct PendingWindowFocus {
@@ -643,19 +667,29 @@ final class DocumentCoordinator: NSObject, NSWindowDelegate {
         notificationTokens.append(center.addObserver(
             forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main
         ) { [weak self] note in
-            guard let window = note.object as? NSWindow else { return }
-            self?.touch(window: window)
+            let window = note.object as? NSWindow
+            MainActor.assumeIsolated {
+                guard let window else { return }
+                self?.touch(window: window)
+            }
         })
         notificationTokens.append(center.addObserver(
             forName: NSWindow.willCloseNotification, object: nil, queue: .main
         ) { [weak self] note in
-            guard let window = note.object as? NSWindow else { return }
-            self?.deregister(window: window)
+            let window = note.object as? NSWindow
+            MainActor.assumeIsolated {
+                guard let window else { return }
+                self?.deregister(window: window)
+            }
         })
     }
 
     deinit {
-        notificationTokens.forEach(NotificationCenter.default.removeObserver)
+        if Thread.isMainThread {
+            MainActor.assumeIsolated {
+                notificationTokens.forEach(NotificationCenter.default.removeObserver)
+            }
+        }
     }
 
     func session(for id: UUID, create: Bool = true) -> DocumentWindowSession? {
@@ -1384,9 +1418,11 @@ private struct RecoveryStatus {
     var draftCount: Int
 }
 
+@MainActor
 @_silgen_name("__crashreporter_info__")
 private var crashReporterInfo: UnsafeMutablePointer<CChar>?
 
+@MainActor
 private final class CrashRecoveryInfoReporter {
     static let shared = CrashRecoveryInfoReporter()
 
@@ -1403,8 +1439,12 @@ private final class CrashRecoveryInfoReporter {
     }
 
     deinit {
-        if let retainedCString {
-            free(retainedCString)
+        if Thread.isMainThread {
+            MainActor.assumeIsolated {
+                if let retainedCString {
+                    free(retainedCString)
+                }
+            }
         }
     }
 }

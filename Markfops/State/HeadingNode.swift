@@ -1,6 +1,6 @@
 import Foundation
 
-struct HeadingNode: Identifiable, Equatable {
+struct HeadingNode: Identifiable, Equatable, Sendable {
     let level: Int        // 1–6
     let title: String     // heading text without # marks
     let lineNumber: Int   // 0-based line index for scroll-to

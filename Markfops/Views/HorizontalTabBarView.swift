@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 // MARK: - Width measurement via preference (avoids layout loops from onGeometryChange)
 
 private struct PillBarWidthKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
+    static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
@@ -231,14 +231,15 @@ struct TabPillRowView: View {
     // MARK: - Drag provider
 
     private func makeDragProvider(for document: Document) -> NSItemProvider {
-        TabDragState.shared.begin(documentID: document.id, from: store)
+        let documentID = document.id
+        TabDragState.shared.begin(documentID: documentID, from: store)
 
         let provider = NSItemProvider()
         provider.registerDataRepresentation(
             forTypeIdentifier: TabDragState.documentDragType.identifier,
             visibility: .all
         ) { completion in
-            let data = document.id.uuidString.data(using: .utf8) ?? Data()
+            let data = documentID.uuidString.data(using: .utf8) ?? Data()
             completion(data, nil)
             return nil
         }

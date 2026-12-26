@@ -10,6 +10,7 @@ import AppKit
 /// This monitor catches Cmd+W before menu dispatch and closes the key window when
 /// it is not a document window. Document windows are left alone: the event falls
 /// through to the File menu, where the document-scoped close logic lives.
+@MainActor
 enum AuxiliaryWindowCloseHandler {
     static func start(coordinator: DocumentCoordinator) {
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in

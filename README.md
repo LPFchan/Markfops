@@ -77,7 +77,6 @@ Markfops/
 | Preview | WKWebView + custom CSS |
 | Editor | NSTextView (TextKit 2) with a custom syntax highlighter |
 | State | `@Observable` |
-| Tab ordering | `OrderedDictionary` from [swift-collections](https://github.com/apple/swift-collections) |
 | Updates | [Sparkle 2](https://sparkle-project.org) |
 
 </details>

@@ -57,7 +57,11 @@ final class CompactTabContextMenuController: NSObject {
     }
 
     deinit {
-        if let eventMonitor { NSEvent.removeMonitor(eventMonitor) }
+        if Thread.isMainThread {
+            MainActor.assumeIsolated {
+                if let eventMonitor { NSEvent.removeMonitor(eventMonitor) }
+            }
+        }
     }
 
     func setHovered(_ configuration: Configuration) {
@@ -110,9 +114,9 @@ struct DocumentContextMenu: View {
     var body: some View {
         Group {
             if document.isDirty {
-                Button("Save") { try? store.save(document) }
+                Button("Save") { store.savePresentingError(document) }
             }
-            Button("Save As\u{2026}") { try? store.saveAs(document) }
+            Button("Save As\u{2026}") { store.saveAsPresentingError(document) }
 
             Divider()
 
@@ -339,7 +343,7 @@ struct SidebarTabRowView: View {
                 renameText = url.deletingPathExtension().lastPathComponent
                 isRenaming = true
             } else {
-                try? store.saveAs(document)
+                store.saveAsPresentingError(document)
             }
         }
     }
@@ -587,7 +591,7 @@ struct DocumentTabView: View {
                 renameText = url.deletingPathExtension().lastPathComponent
                 isRenaming = true
             } else {
-                try? store.saveAs(document)
+                store.saveAsPresentingError(document)
             }
         }
     }

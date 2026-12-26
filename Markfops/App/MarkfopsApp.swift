@@ -69,6 +69,7 @@ private struct DocumentWindowScene: View {
     }
 }
 
+@MainActor
 private final class DocumentWindowIdentity: ObservableObject {
     let id: UUID
 

@@ -26,6 +26,7 @@ enum HTMLTemplate {
         """
     }
 
+    @MainActor
     static func currentPage(body: String, colorScheme: ColorScheme? = nil) -> String {
         let isDark: Bool
         if let scheme = colorScheme {

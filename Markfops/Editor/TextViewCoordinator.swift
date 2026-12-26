@@ -15,13 +15,24 @@ struct UserScrollGestureState {
     }
 }
 
+@MainActor
 final class TextViewCoordinator: NSObject, NSTextViewDelegate {
     var document: Document
     var textView: MarkdownNSTextView?
     var isActive = true
     var lastAppliedTextRevision: UInt64
     let highlighter = MarkdownSyntaxHighlighter()
+    var headingRefreshDelay: TimeInterval = 0.5
+    var headingParser: @Sendable (String) -> [HeadingNode] = {
+        MarkdownSourceMap.parse($0).headings
+    }
+    var lineHighlightHoldDuration: TimeInterval = 0.6
+    var lineHighlightFadeDuration: TimeInterval = 1.4
     private var headingDebounceItem: DispatchWorkItem?
+    private var headingRefreshGeneration: UInt64 = 0
+    private var lineHighlightWorkItems: [DispatchWorkItem] = []
+    private var activeLineHighlightRange: NSRange?
+    private var lineHighlightGeneration: UInt64 = 0
     private weak var observedScrollView: NSScrollView?
     private var scrollAnimationTimer: Timer?
     private var scrollAnimationStartY: CGFloat?
@@ -42,7 +53,12 @@ final class TextViewCoordinator: NSObject, NSTextViewDelegate {
     }
 
     deinit {
-        teardown()
+        NotificationCenter.default.removeObserver(self)
+        if Thread.isMainThread {
+            MainActor.assumeIsolated {
+                teardown()
+            }
+        }
     }
 
     func attach(scrollView: NSScrollView) {
@@ -58,7 +74,8 @@ final class TextViewCoordinator: NSObject, NSTextViewDelegate {
     @discardableResult
     func prepareForDocumentSwitch(to document: Document, textView: MarkdownNSTextView) -> Bool {
         guard textView.textStorage === document.textStorage else { return false }
-        headingDebounceItem?.cancel()
+        cancelHeadingRefresh()
+        cancelLineHighlightFade()
         stopScrollAnimation()
         cancelUserScrollIdleReset()
         userScrollGesture.end()
@@ -69,8 +86,8 @@ final class TextViewCoordinator: NSObject, NSTextViewDelegate {
     }
 
     func teardown() {
-        headingDebounceItem?.cancel()
-        headingDebounceItem = nil
+        cancelHeadingRefresh()
+        cancelLineHighlightFade()
         stopScrollAnimation()
         cancelUserScrollIdleReset()
         NotificationCenter.default.removeObserver(self)
@@ -82,6 +99,12 @@ final class TextViewCoordinator: NSObject, NSTextViewDelegate {
         textView = nil
         observedScrollView = nil
         userScrollGesture.end()
+    }
+
+    private func cancelHeadingRefresh() {
+        headingRefreshGeneration &+= 1
+        headingDebounceItem?.cancel()
+        headingDebounceItem = nil
     }
 
     @discardableResult
@@ -221,17 +244,28 @@ final class TextViewCoordinator: NSObject, NSTextViewDelegate {
         document.isDirty = newText != document.savedText
 
         // Debounced heading refresh (500ms)
-        headingDebounceItem?.cancel()
+        cancelHeadingRefresh()
+        let generation = headingRefreshGeneration
+        let expectedRevision = document.textRevision
+        let targetDocumentID = document.id
+        let parseHeadings = headingParser
         let headingItem = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            let headings = MarkdownSourceMap.parse(newText).headings
+            let headings = parseHeadings(newText)
             DispatchQueue.main.async {
+                guard let self,
+                      self.headingRefreshGeneration == generation,
+                      self.document.id == targetDocumentID,
+                      self.document.textRevision == expectedRevision else { return }
+                self.headingDebounceItem = nil
                 self.document.headings = headings
                 self.document.reconcileActiveHeadingWithCurrentContent()
             }
         }
         headingDebounceItem = headingItem
-        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.5, execute: headingItem)
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(
+            deadline: .now() + headingRefreshDelay,
+            execute: headingItem
+        )
     }
 
     @objc func scrollViewDidLiveScroll(_ notification: Notification) {
@@ -339,10 +373,14 @@ final class TextViewCoordinator: NSObject, NSTextViewDelegate {
         // Layout only up to the target line, not the whole document. ensureLayout(for:)
         // forces a synchronous layout of EVERY glyph — on a long document that is the
         // freeze the user feels at the end of the slide. We only need geometry through
-        // the anchor line to compute its Y, so bound the layout to that character range.
-        let anchorEnd = lineRange.location + lineRange.length
-        let glyphEnd = layoutManager.glyphIndexForCharacter(at: min(anchorEnd, textView.string.count))
-        layoutManager.ensureLayout(forGlyphRange: NSRange(location: 0, length: glyphEnd))
+        // the anchor line to compute its Y, so bound the layout to that UTF-16 range.
+        let utf16Length = textView.textStorage?.length ?? (textView.string as NSString).length
+        let boundedAnchorEnd = min(NSMaxRange(lineRange), utf16Length)
+        if boundedAnchorEnd > 0 {
+            layoutManager.ensureLayout(
+                forCharacterRange: NSRange(location: 0, length: boundedAnchorEnd)
+            )
+        }
 
         let characterRange: NSRange
         if lineRange.length > 0 {
@@ -413,25 +451,70 @@ final class TextViewCoordinator: NSObject, NSTextViewDelegate {
         }
 
         tv.setSelectedRange(NSRange(location: lineRange.location, length: 0))
+        cancelLineHighlightFade()
         // Animated highlight: hold yellow for 0.6 s then fade out over 1.4 s
-        guard let lm = tv.layoutManager else { return }
+        guard let lm = tv.layoutManager,
+              let storage = tv.textStorage,
+              let initialRange = Self.clampedHighlightRange(lineRange, in: storage.length) else { return }
         let hlColor = NSColor.systemYellow
         lm.addTemporaryAttributes([.backgroundColor: hlColor.withAlphaComponent(0.45)],
-                                  forCharacterRange: lineRange)
+                                  forCharacterRange: initialRange)
+        activeLineHighlightRange = initialRange
+        let generation = lineHighlightGeneration
         let steps = 12
+        let holdDuration = lineHighlightHoldDuration
+        let fadeDuration = lineHighlightFadeDuration
         for i in 1...steps {
-            let delay = 0.6 + 1.4 * Double(i) / Double(steps)
-            let alpha  = 0.45 * (1.0 - Double(i) / Double(steps))
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                if alpha <= 0 {
-                    lm.removeTemporaryAttribute(.backgroundColor, forCharacterRange: lineRange)
+            let delay = holdDuration + fadeDuration * Double(i) / Double(steps)
+            let alpha = 0.45 * (1.0 - Double(i) / Double(steps))
+            let isFinalStep = (i == steps) || alpha <= 0
+            let workItem = DispatchWorkItem { [weak self] in
+                guard let self,
+                      self.lineHighlightGeneration == generation,
+                      let tv = self.textView,
+                      let lm = tv.layoutManager,
+                      let storage = tv.textStorage else { return }
+                defer {
+                    if isFinalStep {
+                        self.activeLineHighlightRange = nil
+                        self.lineHighlightWorkItems.removeAll()
+                    }
+                }
+                guard let safeRange = Self.clampedHighlightRange(lineRange, in: storage.length) else {
+                    return
+                }
+                if isFinalStep {
+                    lm.removeTemporaryAttribute(.backgroundColor, forCharacterRange: safeRange)
                 } else {
                     lm.addTemporaryAttributes(
                         [.backgroundColor: hlColor.withAlphaComponent(CGFloat(alpha))],
-                        forCharacterRange: lineRange)
+                        forCharacterRange: safeRange)
                 }
             }
+            lineHighlightWorkItems.append(workItem)
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
         }
+    }
+
+    func cancelLineHighlightFade() {
+        lineHighlightGeneration &+= 1
+        lineHighlightWorkItems.forEach { $0.cancel() }
+        lineHighlightWorkItems.removeAll()
+        if let activeRange = activeLineHighlightRange,
+           let tv = textView,
+           let lm = tv.layoutManager,
+           let storage = tv.textStorage,
+           let safeRange = Self.clampedHighlightRange(activeRange, in: storage.length) {
+            lm.removeTemporaryAttribute(.backgroundColor, forCharacterRange: safeRange)
+        }
+        activeLineHighlightRange = nil
+    }
+
+    private static func clampedHighlightRange(_ range: NSRange, in storageLength: Int) -> NSRange? {
+        guard range.location >= 0, range.location < storageLength else { return nil }
+        let length = min(range.length, storageLength - range.location)
+        guard length > 0 else { return nil }
+        return NSRange(location: range.location, length: length)
     }
 
     static func sourceRange(forLine lineNumber: Int, in text: String) -> NSRange? {
@@ -472,12 +555,15 @@ final class TextViewCoordinator: NSObject, NSTextViewDelegate {
 
         guard scrollAnimationTimer == nil else { return }
 
-        let timer = Timer(timeInterval: 1.0 / 120.0, repeats: true) { [weak self, weak scrollView] _ in
-            guard let self, let scrollView else {
-                self?.stopScrollAnimation()
-                return
+        let timer = Timer(timeInterval: 1.0 / 120.0, repeats: true) { [weak self, weak scrollView] timer in
+            let shouldContinue = MainActor.assumeIsolated {
+                guard let self, let scrollView else { return false }
+                self.stepScrollAnimation(in: scrollView)
+                return true
             }
-            self.stepScrollAnimation(in: scrollView)
+            if !shouldContinue {
+                timer.invalidate()
+            }
         }
         timer.tolerance = 1.0 / 240.0
         RunLoop.main.add(timer, forMode: .common)

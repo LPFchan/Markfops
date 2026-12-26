@@ -1,6 +1,7 @@
 import AppKit
 
 /// NSTextStorageDelegate that applies markdown syntax colors incrementally.
+@MainActor
 final class MarkdownSyntaxHighlighter: NSObject, NSTextStorageDelegate {
 
     var configuration: EditorConfiguration = .default
@@ -62,9 +63,27 @@ final class MarkdownSyntaxHighlighter: NSObject, NSTextStorageDelegate {
         return true
     }
 
-    func textStorage(
+    nonisolated func textStorage(
         _ textStorage: NSTextStorage,
         didProcessEditing editedMask: NSTextStorageEditActions,
+        range editedRange: NSRange,
+        changeInLength delta: Int
+    ) {
+        guard editedMask.contains(.editedCharacters) else { return }
+        MainActor.assumeIsolated {
+            guard let storage = self.textView?.textStorage else { return }
+            handleProcessedEditing(
+                storage,
+                editedMask: editedMask,
+                range: editedRange,
+                changeInLength: delta
+            )
+        }
+    }
+
+    private func handleProcessedEditing(
+        _ textStorage: NSTextStorage,
+        editedMask: NSTextStorageEditActions,
         range editedRange: NSRange,
         changeInLength delta: Int
     ) {

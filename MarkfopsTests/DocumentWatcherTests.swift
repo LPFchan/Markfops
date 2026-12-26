@@ -1,6 +1,7 @@
 import XCTest
 @testable import Markfops
 
+@MainActor
 final class DocumentWatcherTests: XCTestCase {
     func testRelativeTabCloseScopesKeepTheExpectedDocuments() {
         let leftStore = DocumentStore()
