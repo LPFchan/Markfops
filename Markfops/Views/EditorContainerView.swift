@@ -13,6 +13,11 @@ struct EditorContainerView: View {
     private var readerBridge: ReaderBridge { document.sharedReaderBridge }
     @State private var findController = FindController()
 
+    /// Names everything the reader's build depends on besides the text.
+    private var readerThemeKey: String {
+        "\(colorScheme == .dark ? "dark" : "light")-\(configuration.fontSize)"
+    }
+
     private var findOverlayReservedTopInset: CGFloat {
         guard findController.isVisible else { return 0 }
         return findController.showsReplace ? 122 : 74
@@ -39,8 +44,8 @@ struct EditorContainerView: View {
 
             ReaderView(
                 document: document,
-                theme: ReaderTheme.default,
-                themeKey: colorScheme == .dark ? "dark" : "light",
+                theme: ReaderTheme(editorFontSize: configuration.fontSize),
+                themeKey: readerThemeKey,
                 readerBridge: readerBridge,
                 isActive: isSelected && document.mode == .preview,
                 isVisible: isSelected && (isMorphing || document.mode == .preview)
@@ -56,7 +61,7 @@ struct EditorContainerView: View {
                 ModeMorphOverlayRepresentable(
                     request: morphRequest,
                     document: document,
-                    themeKey: colorScheme == .dark ? "dark" : "light",
+                    themeKey: readerThemeKey,
                     editorBridge: editorBridge,
                     readerBridge: readerBridge,
                     onFinished: { finishedID in

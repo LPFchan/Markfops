@@ -653,6 +653,76 @@ final class FormattedEditingContainerTests: XCTestCase {
         XCTAssertEqual(host.coordinator.refusedEditCount, 1)
     }
 
+    func testTabAndShiftTabMoveAListItemInTheReaderAndUndo() throws {
+        let host = try makeHost(text: "- one\n- two\n\npara")
+        host.placeCaret(at: try host.readerRange(of: "two").location + 1)
+        host.reader.insertTab(nil)
+        XCTAssertEqual(host.document.rawText, "- one\n  - two\n\npara")
+        XCTAssertEqual(host.reader.selectedRange().location, try host.readerRange(of: "two").location + 1)
+        host.reader.insertTab(nil)
+        XCTAssertEqual(host.document.rawText, "- one\n  - two\n\npara", "nothing left to nest under")
+        host.reader.insertBacktab(nil)
+        XCTAssertEqual(host.document.rawText, "- one\n- two\n\npara")
+
+        // A selection over the bullets has no exact source range.
+        host.reader.setSelectedRange(NSUnionRange(try host.readerRange(of: "one"), try host.readerRange(of: "two")))
+        host.reader.insertTab(nil)
+        XCTAssertEqual(host.document.rawText, "- one\n- two\n\npara")
+        XCTAssertEqual(host.coordinator.refusedEditCount, 0)
+
+        host.placeCaret(at: try host.readerRange(of: "para").location)
+        host.reader.insertTab(nil)
+        XCTAssertEqual(host.document.rawText, "- one\n- two\n\n\tpara", "outside a list Tab types a tab")
+    }
+
+    func testNestingANewEmptyItemInTheReaderKeepsItAnItem() throws {
+        let host = try makeHost(text: "- item")
+        host.placeCaret(at: 6)
+        host.reader.insertNewline(nil)
+        host.reader.insertTab(nil)
+        XCTAssertEqual(host.document.rawText, "- item\n  - ")
+        XCTAssertEqual(host.reader.string, "•\titem\n- ")
+        XCTAssertNil(host.reader.textStorage?.attribute(.readerHeadingLevel, at: 2, effectiveRange: nil))
+        host.type("x")
+        XCTAssertEqual(host.document.rawText, "- item\n  - x")
+        XCTAssertEqual(host.coordinator.refusedEditCount, 0)
+    }
+
+    func testFontSizeResizesBothModesAndKeepsTheMiddleLineInPlace() throws {
+        let text = (0..<200).map { "Paragraph \($0) with enough words to wrap when the text gets bigger." }.joined(separator: "\n\n")
+        for mode in [EditMode.preview, .edit] {
+            let host = try makeHost(text: text)
+            host.document.mode = mode
+            host.pump(seconds: 1)
+            let view: NSTextView = mode == .preview ? host.reader : try XCTUnwrap(host.document.sharedEditorBridge.morphTextView())
+            if mode == .preview {
+                host.document.sharedReaderBridge.scrollToSourceLineCentered(200)
+            } else {
+                host.document.sharedEditorBridge.scrollToSourceLineCentered(200)
+            }
+            func pointSize() -> CGFloat? {
+                (view.textStorage?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)?.pointSize
+            }
+            func anchor() throws -> ViewportAnchor { try XCTUnwrap(view.viewportAnchor()) }
+            let before = try anchor()
+            let size = try XCTUnwrap(pointSize())
+
+            var configuration = EditorConfiguration.default
+            configuration.fontSize += 5
+            host.hosting.rootView = EditorContainerView(document: host.document, configuration: configuration, scrollToHeading: nil, isSelected: true)
+            host.pump(seconds: 0.2)
+
+            XCTAssertEqual(pointSize(), size + 5, "\(mode)")
+            let after = try anchor()
+            let source = view.string as NSString
+            XCTAssertEqual(
+                source.paragraphRange(for: NSRange(location: after.character, length: 0)).location,
+                source.paragraphRange(for: NSRange(location: before.character, length: 0)).location,
+                accuracy: 80, "\(mode)"
+            )
+        }
+    }
+
     func testEnterAtTheEndOfAListItemStartsTheNextItemAndEnterOnAnEmptyItemEndsTheList() throws {
         let host = try makeHost(text: "- item")
         host.placeCaret(at: 6)

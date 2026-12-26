@@ -41,6 +41,7 @@ Requires macOS 14 (Sonoma) or later. Markfops checks for its own updates from th
 | Save As | ⌘⇧S | Undo / Redo | ⌘Z / ⌘⇧Z |
 | Close tab | ⌘W | Next / previous tab | ⌘⇧] / ⌘⇧[ |
 | Toggle edit / preview | ⌘⇧P | Preferences | ⌘, |
+| Bigger / smaller text | ⌘+ / ⌘- | Nest / un-nest list item | ⇥ / ⇧⇥ |
 
 ## Building from source
 
