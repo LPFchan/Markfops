@@ -950,14 +950,53 @@ struct ReaderView: NSViewRepresentable {
             textView.updateReaderLayoutMetrics()
         }
 
-        /// Where `range` of `old` is in `new`, which differs from it in one
-        /// place. An end inside the changed part moves to where that starts.
+        /// Where `range` of `old` is in `new`, which can differ from it in many
+        /// places. An offset keeps its column in its line. When the line itself
+        /// changed, it stays with the text around it in the line that took its
+        /// place.
         private static func shift(_ range: NSRange, from old: String, to new: String) -> NSRange {
-            let old = old as NSString, new = new as NSString
-            let (prefix, suffix) = commonAffixes(old, new)
+            guard old != new else { return range }
+            let oldLines = (old as NSString).components(separatedBy: "\n")
+            let newLines = (new as NSString).components(separatedBy: "\n")
+            let difference = newLines.difference(from: oldLines)
+            var removed = IndexSet(), inserted = IndexSet()
+            for change in difference {
+                switch change {
+                case let .remove(offset, _, _): removed.insert(offset)
+                case let .insert(offset, _, _): inserted.insert(offset)
+                }
+            }
             func shift(_ offset: Int) -> Int {
-                if offset <= prefix { return offset }
-                return offset >= old.length - suffix ? offset + new.length - old.length : prefix
+                var line = 0, column = offset
+                while line < oldLines.count - 1, column > oldLines[line].utf16.count {
+                    column -= oldLines[line].utf16.count + 1
+                    line += 1
+                }
+                // The kept lines pair up in order; count those above this one.
+                let keptAbove = line - removed.count(in: 0..<line)
+                var target = 0, kept = 0
+                while target < newLines.count, kept < keptAbove {
+                    if !inserted.contains(target) { kept += 1 }
+                    target += 1
+                }
+                if removed.contains(line) {
+                    // The nth changed line in a row pairs with the nth new one.
+                    var above = line
+                    while above > 0, removed.contains(above - 1), inserted.contains(target) {
+                        above -= 1
+                        target += 1
+                    }
+                    let taken = inserted.contains(target) ? newLines[target] : ""
+                    let (prefix, suffix) = commonAffixes(oldLines[line] as NSString, taken as NSString)
+                    if column > prefix {
+                        let length = oldLines[line].utf16.count
+                        column = column >= length - suffix ? column + taken.utf16.count - length : prefix
+                    }
+                } else {
+                    while inserted.contains(target) { target += 1 }
+                }
+                let start = newLines.prefix(target).reduce(0) { $0 + $1.utf16.count + 1 }
+                return min(start + column, new.utf16.count)
             }
             let start = shift(range.location)
             return NSRange(location: start, length: max(0, shift(NSMaxRange(range)) - start))
