@@ -980,14 +980,20 @@ struct ReaderView: NSViewRepresentable {
                     target += 1
                 }
                 if removed.contains(line) {
-                    // The nth changed line in a row pairs with the nth new one.
-                    var above = line
-                    while above > 0, removed.contains(above - 1), inserted.contains(target) {
-                        above -= 1
-                        target += 1
+                    // Of the new lines in this place, the most similar one is
+                    // this line edited; the others were added around it.
+                    let old = oldLines[line] as NSString
+                    var (prefix, suffix) = (0, 0)
+                    var candidate = target
+                    while inserted.contains(candidate) {
+                        let common = commonAffixes(old, newLines[candidate] as NSString)
+                        if common.prefix + common.suffix > prefix + suffix {
+                            (prefix, suffix) = common
+                            target = candidate
+                        }
+                        candidate += 1
                     }
                     let taken = inserted.contains(target) ? newLines[target] : ""
-                    let (prefix, suffix) = commonAffixes(oldLines[line] as NSString, taken as NSString)
                     if column > prefix {
                         let length = oldLines[line].utf16.count
                         column = column >= length - suffix ? column + taken.utf16.count - length : prefix

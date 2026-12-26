@@ -758,6 +758,9 @@ final class FormattedEditingContainerTests: XCTestCase {
             ("its line and others edited", {
                 $0.document.rawText = "외부\n" + $0.document.rawText.replacingOccurrences(of: "- 시", with: "- 새 시") + "\n끝"
             }),
+            ("its line edited and one added right above", {
+                $0.document.rawText = $0.document.rawText.replacingOccurrences(of: "- 시", with: "- 외부\n- 새 시")
+            }),
             ("the line above it deleted", {
                 $0.document.rawText = $0.document.rawText.replacingOccurrences(of: "- 위\n", with: "") + "\n끝"
             }),
