@@ -362,6 +362,20 @@ final class ReaderNSTextView: NSTextView {
         onCompositionCommit(composed, composedRange)
     }
 
+    /// Takes the composition in progress out of the view without committing
+    /// it, so a rebuild can put it back: its text and the selection inside it.
+    func takeComposition() -> (string: String, selection: NSRange)? {
+        guard hasMarkedText() else { return nil }
+        let marked = markedRange()
+        let selected = selectedRange()
+        let composition = (
+            (string as NSString).substring(with: marked),
+            NSRange(location: max(0, selected.location - marked.location), length: selected.length)
+        )
+        clearMarkedText()
+        return composition
+    }
+
     private func clearMarkedText() {
         isCommittingComposition = true
         isUpdatingMarkedText = true
@@ -567,6 +581,8 @@ struct ReaderView: NSViewRepresentable {
         private(set) var sourceMap: MarkdownSourceMap?
         var lastDocumentID: UUID?
         var lastTextRevision: UInt64?
+        /// The source of the build on screen.
+        private var lastSourceText = ""
         var lastThemeKey: String?
         /// Source ranges whose syntax the current build shows in place.
         private(set) var revealedSourceRanges: [NSRange] = []
@@ -701,7 +717,19 @@ struct ReaderView: NSViewRepresentable {
             let map = textUnchanged && sourceMap != nil
                 ? sourceMap!
                 : MarkdownSourceMap.parse(document.rawText)
-            let sourceCursor = requestedCursor.map {
+            // The appearance, the font size, or the file can change while a
+            // syllable is being composed. It is not in the source yet, so it is
+            // lifted out here and composed again at the same place below.
+            var composition = textView?.takeComposition()
+            var composedRange = NSRange(location: 0, length: 0)
+            if composition != nil {
+                if lastDocumentID == document.id, let compositionSourceRange {
+                    composedRange = Self.shift(compositionSourceRange, from: lastSourceText, to: document.rawText)
+                } else {
+                    composition = nil
+                }
+            }
+            let sourceCursor = (composition == nil ? requestedCursor : composedRange.location).map {
                 max(0, min($0, (document.rawText as NSString).length))
             }
             let previousReveal = revealedSourceRanges
@@ -734,6 +762,7 @@ struct ReaderView: NSViewRepresentable {
             presentation = built
             lastDocumentID = document.id
             lastTextRevision = document.textRevision
+            lastSourceText = document.rawText
             lastThemeKey = themeKey
             lastRevealedSourceRanges = revealedSourceRanges
             compositionSourceRange = nil
@@ -744,6 +773,15 @@ struct ReaderView: NSViewRepresentable {
                 isApplyingPresentation = true
                 textView.setSelectedRange(NSRange(location: readerOffset, length: 0))
                 isApplyingPresentation = false
+            }
+            if let composition, let textView {
+                let start = built.offsetMap.readerOffset(forSourceOffset: composedRange.location)
+                let end = built.offsetMap.readerOffset(forSourceOffset: NSMaxRange(composedRange))
+                textView.setMarkedText(
+                    composition.string,
+                    selectedRange: composition.selection,
+                    replacementRange: NSRange(location: start, length: end - start)
+                )
             }
             if let prepared {
                 startRevealTransition(from: prepared.before, built: built, sourceRanges: prepared.sourceRanges)
@@ -910,6 +948,19 @@ struct ReaderView: NSViewRepresentable {
             )
             storage.endEditing()
             textView.updateReaderLayoutMetrics()
+        }
+
+        /// Where `range` of `old` is in `new`, which differs from it in one
+        /// place. An end inside the changed part moves to where that starts.
+        private static func shift(_ range: NSRange, from old: String, to new: String) -> NSRange {
+            let old = old as NSString, new = new as NSString
+            let (prefix, suffix) = commonAffixes(old, new)
+            func shift(_ offset: Int) -> Int {
+                if offset <= prefix { return offset }
+                return offset >= old.length - suffix ? offset + new.length - old.length : prefix
+            }
+            let start = shift(range.location)
+            return NSRange(location: start, length: max(0, shift(NSMaxRange(range)) - start))
         }
 
         /// UTF-16 lengths of the common prefix and suffix, never splitting a
