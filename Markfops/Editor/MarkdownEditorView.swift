@@ -4,6 +4,7 @@ import SwiftUI
 // MARK: - EditorBridge
 
 /// Lets EditorContainerView call into the TextViewCoordinator after the NSViewRepresentable is set up.
+@MainActor
 final class EditorBridge {
     weak var coordinator: TextViewCoordinator?
 

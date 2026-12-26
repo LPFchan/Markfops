@@ -1685,7 +1685,9 @@ private final class ReaderPresentationBuilder {
             // equally far from the text above with or without one.
             style.paragraphSpacingBefore = bodyLineHeight
             style.paragraphSpacing = theme.bodyFontSize * 1.25
-        case .listItem, .blockQuote where listDepth > 0:
+        case .listItem:
+            fallthrough
+        case .blockQuote where listDepth > 0:
             // A list inside quotes is laid out like any list, one inset in per quote.
             let depth = max(0, listDepth - 1)
             let markerIndent = theme.bodyFontSize * 2 * CGFloat(depth)

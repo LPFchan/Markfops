@@ -13,9 +13,6 @@ packages:
   libcmark_gfm:
     url: https://github.com/KristopherGBaker/libcmark_gfm
     branch: master
-  swift-collections:
-    url: https://github.com/apple/swift-collections
-    from: "1.0.0"
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
     from: "2.0.0"
@@ -81,6 +78,7 @@ targets:
         MARKETING_VERSION: "0.0.0"
         CURRENT_PROJECT_VERSION: "0"
         SWIFT_VERSION: "5.0"
+        SWIFT_STRICT_CONCURRENCY: complete
         MACOSX_DEPLOYMENT_TARGET: "14.0"
         CODE_SIGN_ENTITLEMENTS: $(MARKFOPS_CODE_SIGN_ENTITLEMENTS)
         MARKFOPS_CODE_SIGN_ENTITLEMENTS: Markfops/Resources/Markfops.entitlements
@@ -120,8 +118,6 @@ targets:
     dependencies:
       - package: libcmark_gfm
         product: libcmark_gfm
-      - package: swift-collections
-        product: Collections
       - package: Sparkle
         product: Sparkle
   MarkfopsTests:
@@ -133,4 +129,5 @@ targets:
     settings:
       base:
         SWIFT_VERSION: "5.0"
+        SWIFT_STRICT_CONCURRENCY: complete
         MACOSX_DEPLOYMENT_TARGET: "14.0"

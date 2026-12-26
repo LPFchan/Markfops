@@ -1,6 +1,19 @@
 import Foundation
 import libcmark_gfm
 
+/// Ensures libcmark_gfm's global extension registry is initialized exactly once
+/// using Swift's thread-safe static initializer (`dispatch_once`) before any
+/// main-thread or background parse/render calls `cmark_find_syntax_extension`.
+enum CMarkGFMExtensions {
+    private static let registered: Void = {
+        cmark_gfm_core_extensions_ensure_registered()
+    }()
+
+    static func ensureRegistered() {
+        _ = registered
+    }
+}
+
 private typealias CMarkNodePointer = UnsafeMutablePointer<cmark_node>
 
 /// A disposable source map for the Markdown text currently held by a document.
@@ -144,7 +157,7 @@ struct MarkdownSourceMap {
         var topLevelBuilders: [SpanBuilder] = []
         var headingRecords: [(lineNumber: Int, level: Int, title: String)] = []
 
-        cmark_gfm_core_extensions_ensure_registered()
+        CMarkGFMExtensions.ensureRegistered()
         let options: Int32 = CMARK_OPT_UNSAFE | CMARK_OPT_SMART | CMARK_OPT_SOURCEPOS
 
         if let parser = cmark_parser_new(options) {

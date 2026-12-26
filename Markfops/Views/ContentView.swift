@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 /// Shared flag: true while the sidebar column is animating between its endpoints.
 /// The editor reads this to pin its text-wrap width mid-slide, so the document
 /// re-wraps once when the slide ends instead of reflowing on every animation frame.
+@MainActor
 enum SidebarSlideState {
     static var isSliding = false
 }
@@ -498,6 +499,7 @@ private struct SidebarTransitionObserver: NSViewRepresentable {
         }
     }
 
+    @MainActor
     final class Coordinator {
         // The native sidebar slide is ~0.25s. The safety fallback must land just past
         // that, not well past it, or the toolbar handoff snaps late (the hard-cut feel).
@@ -518,7 +520,11 @@ private struct SidebarTransitionObserver: NSViewRepresentable {
         private var onTransitionSettled: () -> Void = {}
 
         deinit {
-            detach()
+            if Thread.isMainThread {
+                MainActor.assumeIsolated {
+                    detach()
+                }
+            }
         }
 
         func update(
@@ -556,7 +562,9 @@ private struct SidebarTransitionObserver: NSViewRepresentable {
                 object: candidate,
                 queue: .main
             ) { [weak self] _ in
-                self?.splitViewDidResize()
+                MainActor.assumeIsolated {
+                    self?.splitViewDidResize()
+                }
             }
         }
 

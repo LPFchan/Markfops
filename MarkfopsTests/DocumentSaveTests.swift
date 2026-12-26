@@ -2,6 +2,7 @@ import AppKit
 import XCTest
 @testable import Markfops
 
+@MainActor
 final class DocumentSaveTests: XCTestCase {
     private var directory: URL!
     private var coordinator: DocumentCoordinator!
@@ -9,7 +10,8 @@ final class DocumentSaveTests: XCTestCase {
     private var saveRequests = 0
     private var errors: [Error] = []
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
+        try await super.setUp()
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("MarkfopsDocumentSaveTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -21,13 +23,14 @@ final class DocumentSaveTests: XCTestCase {
         configure(store)
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         coordinator.sessions.values.forEach { session in
             session.store.documents.forEach { $0.stopWatching() }
         }
         store = nil
         coordinator = nil
         try FileManager.default.removeItem(at: directory)
+        try await super.tearDown()
     }
 
     private func configure(_ store: DocumentStore, response: NSApplication.ModalResponse = .alertFirstButtonReturn) {
@@ -267,5 +270,20 @@ final class DocumentSaveTests: XCTestCase {
         XCTAssertEqual(store.documents.map(\.id), [document.id])
         XCTAssertNotNil(coordinator.session(for: store.windowID, create: false))
         try assertRecoverable(document)
+    }
+
+    func testSaveAndRenamePresentingErrorSurfaceWriteFailures() {
+        let document = draft()
+        document.fileURL = missingDestination
+        store.savePresentingError(document)
+        XCTAssertEqual(errors.count, 1)
+
+        document.fileURL = nil
+        store.saveDestinationProvider = { [unowned self] _ in self.missingDestination }
+        store.saveAsPresentingError(document)
+        XCTAssertEqual(errors.count, 2)
+
+        store.rename(document)
+        XCTAssertEqual(errors.count, 3)
     }
 }

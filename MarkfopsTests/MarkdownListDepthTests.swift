@@ -2,6 +2,7 @@ import AppKit
 import XCTest
 @testable import Markfops
 
+@MainActor
 final class MarkdownListDepthTests: XCTestCase {
     /// `|` marks the caret, or both ends of a selection.
     private func parse(_ marked: String) -> (text: String, selection: NSRange) {

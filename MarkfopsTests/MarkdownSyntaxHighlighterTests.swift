@@ -3,6 +3,7 @@ import SwiftUI
 import XCTest
 @testable import Markfops
 
+@MainActor
 final class MarkdownSyntaxHighlighterTests: XCTestCase {
 
     func testHiddenMutationBecomesStaleAndActivationClearsIt() {

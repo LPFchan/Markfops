@@ -2,6 +2,7 @@ import AppKit
 import XCTest
 @testable import Markfops
 
+@MainActor
 final class MarkdownSourceMapTests: XCTestCase {
     func testInlineSourcePositionsConvertUTF8ColumnsToUTF16Ranges() throws {
         let text = "# 안녕 🦊 e\u{301}\n"

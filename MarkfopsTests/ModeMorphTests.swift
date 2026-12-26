@@ -2,6 +2,7 @@ import AppKit
 import XCTest
 @testable import Markfops
 
+@MainActor
 final class ModeMorphTests: XCTestCase {
     func testPairingKeepsContentAndSeparatesSyntaxAndSubstitutions() throws {
         let text = "# Heading\n\n`code`\n- item\n> quote"

@@ -6,7 +6,7 @@ import QuartzCore
 private let sidebarTOCContentSpace = "SidebarTOCContentSpace"
 
 private struct TOCHeadingMidYKey: PreferenceKey {
-    static var defaultValue: [String: CGFloat] = [:]
+    static let defaultValue: [String: CGFloat] = [:]
 
     static func reduce(value: inout [String: CGFloat], nextValue: () -> [String: CGFloat]) {
         value.merge(nextValue(), uniquingKeysWith: { _, new in new })
@@ -423,6 +423,7 @@ struct SidebarView: View {
 
     @ViewBuilder
     private func sectionHeader(document: Document, index: Int) -> some View {
+        let isActive      = store.activeID == document.id
         let isDragging    = TabDragState.shared.draggingDocumentID == document.id
         let isAnyDragging = TabDragState.shared.draggingDocumentID != nil
         let translation   = TabDragState.shared.dragTranslation
@@ -438,7 +439,7 @@ struct SidebarView: View {
             }
             SidebarTabRowView(
                 document: document,
-                isActive: store.activeID == document.id,
+                isActive: isActive,
                 isTOCVisible: Binding(
                     get: { tocVisible[document.id] ?? false },
                     set: { tocVisible[document.id] = $0 }
@@ -450,7 +451,7 @@ struct SidebarView: View {
             .id(document.id)
             .padding(.horizontal, 6)
             .onGeometryChange(for: CGFloat?.self) { geometry in
-                guard store.activeID == document.id else { return nil }
+                guard isActive else { return nil }
                 return geometry.frame(in: .scrollView).minY
             } action: { headerMinY in
                 guard let headerMinY else { return }
@@ -685,7 +686,9 @@ struct SidebarView: View {
         guard scrollContext.displayTimer == nil else { return }
 
         let timer = Timer(timeInterval: 1.0 / 120.0, repeats: true) { _ in
-            stepTOCFollowAnimation()
+            MainActor.assumeIsolated {
+                stepTOCFollowAnimation()
+            }
         }
         timer.tolerance = 1.0 / 240.0
         RunLoop.main.add(timer, forMode: .common)
@@ -799,12 +802,14 @@ struct SidebarView: View {
             object: scrollView,
             queue: .main
         ) { _ in
-            guard !scrollContext.isProgrammaticScroll else { return }
-            scrollContext.pendingDocumentPinWorkItem?.cancel()
-            scrollContext.pendingInitialTOCSyncWorkItem?.cancel()
-            scrollContext.suppressTOCFollowUntil = 0
-            scrollContext.beginManualScrolling()
-            stopTOCFollowAnimation()
+            MainActor.assumeIsolated {
+                guard !scrollContext.isProgrammaticScroll else { return }
+                scrollContext.pendingDocumentPinWorkItem?.cancel()
+                scrollContext.pendingInitialTOCSyncWorkItem?.cancel()
+                scrollContext.suppressTOCFollowUntil = 0
+                scrollContext.beginManualScrolling()
+                stopTOCFollowAnimation()
+            }
         }
 
         scrollContext.endLiveScrollObserver = NotificationCenter.default.addObserver(
@@ -812,9 +817,11 @@ struct SidebarView: View {
             object: scrollView,
             queue: .main
         ) { _ in
-            guard !scrollContext.isProgrammaticScroll else { return }
-            scrollContext.lastTargetY = nil
-            scheduleScrollToActiveHeading()
+            MainActor.assumeIsolated {
+                guard !scrollContext.isProgrammaticScroll else { return }
+                scrollContext.lastTargetY = nil
+                scheduleScrollToActiveHeading()
+            }
         }
     }
 

@@ -55,6 +55,7 @@ struct MorphPlan {
     }
 }
 
+@MainActor
 enum ModeMorphPolicy {
     /// Tests set this to exercise the no-morph switch without Reduce Motion.
     static var isDisabledForTesting = false
@@ -66,6 +67,7 @@ enum ModeMorphPolicy {
     }
 }
 
+@MainActor
 enum MorphPlanner {
     static let pairedCharacterBudget = 1_500
     static let layerBudget = pairedCharacterBudget * 2

@@ -1,6 +1,7 @@
 import WebKit
 
 /// Renders an HTML string to a PDF file via an off-screen WKWebView.
+@MainActor
 enum PDFExporter {
 
     static func export(html: String, to url: URL) {

@@ -8,6 +8,7 @@ import Foundation
 /// still live, let the layout change happen, then re-center on that anchor. Both
 /// the edit/preview mode switch and the sidebar/compact toggle use this so the
 /// user never sees content drift when the surrounding chrome changes shape.
+@MainActor
 final class ViewportAnchorSync {
 
     enum Surface {
@@ -18,6 +19,7 @@ final class ViewportAnchorSync {
     /// The editor and reader surfaces for one document. Bridges are class references
     /// (weakly bound to live coordinators), so the pair can be created before the
     /// views exist and safely passed in from an ancestor like ContentView.
+    @MainActor
     struct Context {
         let document: Document
         let editorBridge: EditorBridge
@@ -49,7 +51,7 @@ final class ViewportAnchorSync {
     /// survives reflow; ratio is the fallback for content with no clear line mapping.
     /// sourceCursor is the text cursor as a source offset (a range selection is
     /// collapsed to its start) so the incoming surface can place its own cursor there.
-    struct Anchor {
+    struct Anchor: Sendable {
         let sourceLine: Int?
         let ratio: Double
         let sourceCursor: Int?
@@ -134,6 +136,7 @@ final class ViewportAnchorSync {
     /// Holds a captured anchor until the caller reports the layout transition has
     /// settled, then performs the restore. Cancellable so a superseding toggle or a
     /// mode switch can drop a stale restore.
+    @MainActor
     final class LayoutTransitionSession {
         private(set) var isCancelled = false
         private var pendingAnchor: Anchor?

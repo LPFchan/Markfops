@@ -135,6 +135,7 @@ enum RevealTransitionError: Error {
 /// characters of the two builds, and which of them need a moving copy. The
 /// cross-surface `MorphPlanner` is not reused; here both builds live in the
 /// same text view with the same fonts, so pairing is by source identity alone.
+@MainActor
 enum RevealTransitionPlanner {
     /// Characters one snapshot may measure, the viewport extension included.
     /// Over budget, the whole transition swaps instantly; there is no

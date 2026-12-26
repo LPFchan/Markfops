@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 /// Shared native drag state. The source store is weak because ownership transfers to the
 /// coordinator as soon as a drop is accepted. `UTType.data` is intentional: a custom exported UTI
 /// would require Info.plist declarations and produces warnings in this app's generated metadata.
+@MainActor
 @Observable
 final class TabDragState {
     static let shared = TabDragState()

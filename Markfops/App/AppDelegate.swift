@@ -1,6 +1,7 @@
 import AppKit
 import Sparkle
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// App-lifetime owner for every document scene and every recovery write.
     let coordinator = DocumentCoordinator()

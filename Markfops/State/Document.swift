@@ -3,6 +3,7 @@ import AppKit
 import Observation
 import QuartzCore
 
+@MainActor
 @Observable
 final class Document: Identifiable {
     let id: UUID
@@ -296,7 +297,13 @@ final class Document: Identifiable {
         fileWatchSource = nil
     }
 
-    deinit { stopWatching() }
+    deinit {
+        if Thread.isMainThread {
+            MainActor.assumeIsolated {
+                stopWatching()
+            }
+        }
+    }
 
     private func notifyStateChange() {
         onStateChange?(self)
@@ -354,6 +361,6 @@ private struct FileSignature: Equatable {
 }
 
 extension Document: Hashable {
-    static func == (lhs: Document, rhs: Document) -> Bool { lhs.id == rhs.id }
-    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+    nonisolated static func == (lhs: Document, rhs: Document) -> Bool { lhs.id == rhs.id }
+    nonisolated func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }

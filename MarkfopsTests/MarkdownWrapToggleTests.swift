@@ -2,6 +2,7 @@ import AppKit
 import XCTest
 @testable import Markfops
 
+@MainActor
 final class MarkdownWrapToggleTests: XCTestCase {
     private func edit(_ text: String, select fragment: String, prefix: String, suffix: String) -> MarkdownWrapToggle.Edit {
         let source = text as NSString

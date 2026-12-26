@@ -6,7 +6,9 @@ import XCTest
 /// Hosts the real container offscreen and switches modes to check that the
 /// text cursor, its syntax reveal, and keyboard focus cross the switch.
 /// The window is never ordered front and no input events are synthesized.
+@MainActor
 final class ModeSwitchCursorTests: XCTestCase {
+    @MainActor
     private struct Host {
         let document: Markfops.Document
         let window: NSWindow
@@ -63,13 +65,13 @@ final class ModeSwitchCursorTests: XCTestCase {
 
     private var hosts: [Host] = []
 
-    override func tearDown() {
+    override func tearDown() async throws {
         ModeMorphPolicy.isDisabledForTesting = false
         for host in hosts {
             host.window.orderOut(nil)
         }
         hosts.removeAll()
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func makeHost(text: String, mode: EditMode) throws -> Host {

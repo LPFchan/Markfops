@@ -11,7 +11,7 @@
 		02BBEC589FB91DCD1A819A3D /* Document.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61E7B956C2E09B3B85798093 /* Document.swift */; };
 		03C5C890363E26E4E9F0F250 /* MarkdownSourceMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 659A26D73BF54F62D6BD2E31 /* MarkdownSourceMap.swift */; };
 		04E183A42B132937105B407A /* MarkdownHeadingEditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3278FD6BACC51D7888962371 /* MarkdownHeadingEditTests.swift */; };
-		0709B30A7683170F86F4D3B7 /* Collections in Frameworks */ = {isa = PBXBuildFile; productRef = 58F3F796AEC3FCCE686F9178 /* Collections */; };
+		0709B30A7683170F86F4D3B7 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 7EA17F562C7201617AD11672 /* Sparkle */; };
 		09D9EEB0488F832FC4BF78BA /* DocumentSaveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2EFC214B1A5AC87EC4631C9 /* DocumentSaveTests.swift */; };
 		0DAF8838469BA850F02FE9BA /* ReaderNewline.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA7474D2A8B581D22AFCF8D5 /* ReaderNewline.swift */; };
 		0E3AD83D4F9E518E9547EB45 /* ViewportAnchorSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FDEC3CC484E02EF9301B89 /* ViewportAnchorSync.swift */; };
@@ -32,10 +32,10 @@
 		41F3F6082F4640F55296D775 /* DocumentWatcherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E87A04E672A1F0AF77A75 /* DocumentWatcherTests.swift */; };
 		466214DFDEBB82A2E8EF3C90 /* MarkdownSyntaxHighlighterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F05696E977748169F11526C /* MarkdownSyntaxHighlighterTests.swift */; };
 		4773F129D7E392E1E516AC2B /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14011151494BB8C871B4D646 /* AppDelegate.swift */; };
+		4C04C5A6CA2F4CEBD2460B19 /* TextViewCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D47A6F67680CC4C3F9BC5A /* TextViewCoordinatorTests.swift */; };
 		51151CAB4FFDDC744AD66BFB /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = DAD2AA09699D1444F08346FB /* Localizable.strings */; };
 		57A4E3783E6BDD7422375BFC /* HTMLTemplate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DCA6FE1E92902863C9859DD /* HTMLTemplate.swift */; };
 		5F5AFA51A1E970047664EA95 /* DocumentStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5A38073AFAC4D127F4B5E82 /* DocumentStore.swift */; };
-		6172E1D5C4DA62D60D855851 /* TabPillView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3658F01E16FD2DDB93ADA68 /* TabPillView.swift */; };
 		641F887E2C6B7778BFC212B2 /* ModeSwitchCursorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA6A27A4047CDCD5AC9A309B /* ModeSwitchCursorTests.swift */; };
 		6555BB570A06D503C2C38091 /* MarkdownWrapToggle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 648F743693B62621C87DC951 /* MarkdownWrapToggle.swift */; };
 		67FE4B0CF38EF072113055C6 /* TabItemView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D734182DCCA9A09CFD0BEE8 /* TabItemView.swift */; };
@@ -58,7 +58,6 @@
 		AF8E104644A42587CB37333B /* MarkdownWrapToggleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C5E8E3CA042BD3B12FBCBBA /* MarkdownWrapToggleTests.swift */; };
 		B0E795820CE68F8DE414613B /* MarkdownEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D67A2CE029ADE8669191CD1 /* MarkdownEditorView.swift */; };
 		B2D2CC393BBAABB3A7B66179 /* ModeMorphOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35F3B2F2046676141EBD12E5 /* ModeMorphOverlay.swift */; };
-		B6C2D59B2F44745E61B0C001 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 7EA17F562C7201617AD11672 /* Sparkle */; };
 		B89DCC60EA80687073D32DFD /* TabDragState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3813E1BAFCCEA6FB9393425E /* TabDragState.swift */; };
 		C95FF4E729586136C69BA444 /* GlyphGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08A61B727D3E9565CF6422C8 /* GlyphGeometry.swift */; };
 		D3F5136D20B1252554078744 /* FormattedEditingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 382CAC3B1A5BC2EE0E253225 /* FormattedEditingTests.swift */; };
@@ -132,13 +131,13 @@
 		9474347D5E720593FBBE8726 /* MarkdownRendererTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownRendererTests.swift; sourceTree = "<group>"; };
 		9715758E602896E139E741BE /* MarkdownSyntaxHighlighter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownSyntaxHighlighter.swift; sourceTree = "<group>"; };
 		9F507C158D47BDA814445DFC /* LocalizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationTests.swift; sourceTree = "<group>"; };
+		A1D47A6F67680CC4C3F9BC5A /* TextViewCoordinatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextViewCoordinatorTests.swift; sourceTree = "<group>"; };
 		A205B3BE50E306D74019122E /* ReaderPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderPresentationTests.swift; sourceTree = "<group>"; };
 		A68CE2DA2091BB9E61384381 /* EditorConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorConfiguration.swift; sourceTree = "<group>"; };
 		AE076D10C813410355E28C45 /* MarkdownListDepth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownListDepth.swift; sourceTree = "<group>"; };
 		B2C916E9DBBDC508AC9B40C6 /* MarkfopsCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkfopsCommands.swift; sourceTree = "<group>"; };
 		B4625617133DDEF9653F91CA /* HeadingNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeadingNode.swift; sourceTree = "<group>"; };
 		B9DC1A7625D654E0BA585E10 /* EditMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditMode.swift; sourceTree = "<group>"; };
-		C3658F01E16FD2DDB93ADA68 /* TabPillView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabPillView.swift; sourceTree = "<group>"; };
 		CA1E1392B3F2270B4776011B /* MarkfopsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkfopsApp.swift; sourceTree = "<group>"; };
 		CFE5CE2B050DC3C95A7A0AF5 /* MarkdownBlockPrefix.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownBlockPrefix.swift; sourceTree = "<group>"; };
 		DB3A9DA5DE76025CECDD51CF /* MarkdownFrontMatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownFrontMatter.swift; sourceTree = "<group>"; };
@@ -160,8 +159,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				FF758F7E1D37D8AC8C93D7F4 /* libcmark_gfm in Frameworks */,
-				0709B30A7683170F86F4D3B7 /* Collections in Frameworks */,
-				B6C2D59B2F44745E61B0C001 /* Sparkle in Frameworks */,
+				0709B30A7683170F86F4D3B7 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -192,7 +190,6 @@
 				68C64074880ABB02F29BF99B /* SettingsView.swift */,
 				2138F5AC97A090E4B6272FB3 /* SidebarView.swift */,
 				6D734182DCCA9A09CFD0BEE8 /* TabItemView.swift */,
-				C3658F01E16FD2DDB93ADA68 /* TabPillView.swift */,
 				4E95C68DC8DB05D8DEE49B9A /* TOCItemView.swift */,
 				100148C8EC6ECFEE19ACB63E /* ToolbarItems.swift */,
 				24525194D09A61E9992F5779 /* ViewportAnchor.swift */,
@@ -318,6 +315,7 @@
 				1718CA6749B071C9BE4C8CEB /* ModeMorphTests.swift */,
 				EA6A27A4047CDCD5AC9A309B /* ModeSwitchCursorTests.swift */,
 				A205B3BE50E306D74019122E /* ReaderPresentationTests.swift */,
+				A1D47A6F67680CC4C3F9BC5A /* TextViewCoordinatorTests.swift */,
 				6348872E85804164DA055A32 /* UndoManagerTests.swift */,
 			);
 			path = MarkfopsTests;
@@ -386,7 +384,6 @@
 			name = Markfops;
 			packageProductDependencies = (
 				DF868D31CDAF6E5ADD270D37 /* libcmark_gfm */,
-				58F3F796AEC3FCCE686F9178 /* Collections */,
 				7EA17F562C7201617AD11672 /* Sparkle */,
 			);
 			productName = Markfops;
@@ -423,7 +420,6 @@
 			packageReferences = (
 				76CCA27CF7E7903B5A652621 /* XCRemoteSwiftPackageReference "Sparkle" */,
 				28D51CE0126EEE93980B58A9 /* XCRemoteSwiftPackageReference "libcmark_gfm" */,
-				461F70195D51CF98A09EE36C /* XCRemoteSwiftPackageReference "swift-collections" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = D151A72D4CDA8B589F5BCB9B /* Products */;
@@ -493,7 +489,6 @@
 				FB2755379609C59596A212D3 /* TOCItemView.swift in Sources */,
 				B89DCC60EA80687073D32DFD /* TabDragState.swift in Sources */,
 				67FE4B0CF38EF072113055C6 /* TabItemView.swift in Sources */,
-				6172E1D5C4DA62D60D855851 /* TabPillView.swift in Sources */,
 				962778336134C2221368D17D /* TabSwitchProfiler.swift in Sources */,
 				16A02CC39F0DAE666A2604C2 /* TextViewCoordinator.swift in Sources */,
 				1A1E30D045927BEA8F94271C /* ToolbarItems.swift in Sources */,
@@ -519,6 +514,7 @@
 				8263A85081369DE9BE30BFCB /* ModeMorphTests.swift in Sources */,
 				641F887E2C6B7778BFC212B2 /* ModeSwitchCursorTests.swift in Sources */,
 				76305CD7E9F4BD1BFC276E6E /* ReaderPresentationTests.swift in Sources */,
+				4C04C5A6CA2F4CEBD2460B19 /* TextViewCoordinatorTests.swift in Sources */,
 				811FB4FF89EC7F837A046C94 /* UndoManagerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -617,6 +613,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.markfops.MarkfopsTests;
 				SDKROOT = macosx;
+				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Markfops.app/Contents/MacOS/Markfops";
 			};
@@ -643,6 +640,7 @@
 				MARKFOPS_CODE_SIGN_ENTITLEMENTS = Markfops/Resources/Markfops.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.markfops.Markfops;
 				SDKROOT = macosx;
+				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 5.0;
 			};
 			name = Debug;
@@ -660,6 +658,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.markfops.MarkfopsTests;
 				SDKROOT = macosx;
+				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Markfops.app/Contents/MacOS/Markfops";
 			};
@@ -686,6 +685,7 @@
 				MARKFOPS_CODE_SIGN_ENTITLEMENTS = Markfops/Resources/Markfops.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.markfops.Markfops;
 				SDKROOT = macosx;
+				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
@@ -794,14 +794,6 @@
 				kind = branch;
 			};
 		};
-		461F70195D51CF98A09EE36C /* XCRemoteSwiftPackageReference "swift-collections" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/apple/swift-collections";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 1.0.0;
-			};
-		};
 		76CCA27CF7E7903B5A652621 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/sparkle-project/Sparkle";
@@ -813,11 +805,6 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		58F3F796AEC3FCCE686F9178 /* Collections */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 461F70195D51CF98A09EE36C /* XCRemoteSwiftPackageReference "swift-collections" */;
-			productName = Collections;
-		};
 		7EA17F562C7201617AD11672 /* Sparkle */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 76CCA27CF7E7903B5A652621 /* XCRemoteSwiftPackageReference "Sparkle" */;

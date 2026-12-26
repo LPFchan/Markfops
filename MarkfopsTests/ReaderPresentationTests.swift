@@ -3,6 +3,7 @@ import SwiftUI
 import XCTest
 @testable import Markfops
 
+@MainActor
 final class ReaderPresentationTests: XCTestCase {
     func testBlocksInsideAListItemKeepTheirOwnStyleAtTheItemIndent() throws {
         let text = "1. Run:\n\n   ```sh\n   mitmweb \\\n     -w out\n   ```\n\n   Reopen it later.\n"

@@ -2,6 +2,7 @@ import AppKit
 import XCTest
 @testable import Markfops
 
+@MainActor
 final class MarkdownHeadingEditTests: XCTestCase {
     private func edit(_ text: String, at location: Int, length: Int = 0, level: Int) -> MarkdownSourceEdit? {
         MarkdownHeadingEdit.edit(in: text as NSString, selection: NSRange(location: location, length: length), level: level)

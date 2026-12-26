@@ -29,6 +29,7 @@ enum GlyphGeometryError: Error {
     case noLayoutForRange
 }
 
+@MainActor
 enum GlyphGeometry {
     /// Reads TextKit 1 geometry for a bounded character range. The line range is
     /// expanded before layout so a character at either edge has a complete line
@@ -38,7 +39,7 @@ enum GlyphGeometry {
         characterRange: NSRange
     ) throws -> MeasuredGlyphGeometry {
         guard let layoutManager = textView.layoutManager,
-              let textContainer = textView.textContainer,
+              textView.textContainer != nil,
               let storage = textView.textStorage else {
             throw GlyphGeometryError.missingTextKitSurface
         }

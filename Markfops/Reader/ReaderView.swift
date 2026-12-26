@@ -3,6 +3,7 @@ import Observation
 import os
 import SwiftUI
 
+@MainActor
 final class ReaderBridge {
     weak var coordinator: ReaderView.Coordinator? {
         didSet {
@@ -569,6 +570,7 @@ struct ReaderView: NSViewRepresentable {
         }
     }
 
+    @MainActor
     final class Coordinator: NSObject, NSTextViewDelegate {
         private static let log = Logger(subsystem: "plus.lost.Markfops", category: "formatted-editing")
 
@@ -620,7 +622,12 @@ struct ReaderView: NSViewRepresentable {
         }
 
         deinit {
-            teardown()
+            NotificationCenter.default.removeObserver(self)
+            if Thread.isMainThread {
+                MainActor.assumeIsolated {
+                    teardown()
+                }
+            }
         }
 
         func teardown() {
@@ -1136,7 +1143,7 @@ struct ReaderView: NSViewRepresentable {
             withObservationTracking {
                 _ = document.rawText
             } onChange: { [weak self] in
-                DispatchQueue.main.async {
+                Task { @MainActor [weak self] in
                     guard let self else { return }
                     self.isObservingSource = false
                     self.rebuildForExternalSourceChange()

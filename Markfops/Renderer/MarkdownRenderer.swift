@@ -10,8 +10,8 @@ enum MarkdownRenderer {
     }
 
     static func renderHTML(from markdown: String) -> String {
-        // Register GFM core extensions (tables, strikethrough, tasklists, autolinks)
-        cmark_gfm_core_extensions_ensure_registered()
+        // Register GFM core extensions once safely (tables, strikethrough, tasklists, autolinks)
+        CMarkGFMExtensions.ensureRegistered()
 
         let renderSource = renderSource(from: markdown)
 
