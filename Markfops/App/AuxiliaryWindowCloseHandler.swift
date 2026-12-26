@@ -11,21 +11,15 @@ import AppKit
 /// it is not a document window. Document windows are left alone: the event falls
 /// through to the File menu, where the document-scoped close logic lives.
 enum AuxiliaryWindowCloseHandler {
-    static func start() {
+    static func start(coordinator: DocumentCoordinator) {
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
                   event.charactersIgnoringModifiers == "w",
                   let window = NSApp.keyWindow,
-                  !isDocumentWindow(window)
+                  !coordinator.ownsWindow(window)
             else { return event }
             window.close()
             return nil
         }
-    }
-
-    private static func isDocumentWindow(_ window: NSWindow) -> Bool {
-        // Document scenes get autosave names of the form "Markfops-<uuid>";
-        // Settings, About, and Sparkle windows never do.
-        window.frameAutosaveName.hasPrefix("Markfops-")
     }
 }

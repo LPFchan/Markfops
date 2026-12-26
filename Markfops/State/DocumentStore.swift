@@ -721,6 +721,12 @@ final class DocumentCoordinator: NSObject, NSWindowDelegate {
         flushPendingURLs()
     }
 
+    /// Whether `window` is a document window. SwiftUI replaces frame autosave names on some
+    /// macOS versions, so only the registered window itself identifies it.
+    func ownsWindow(_ window: NSWindow) -> Bool {
+        sessions.values.contains { $0.window === window }
+    }
+
     func touch(window: NSWindow) {
         guard let id = sessions.first(where: { $0.value.window === window })?.key else { return }
         touch(sessionID: id)

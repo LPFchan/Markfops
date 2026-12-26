@@ -44,6 +44,11 @@ Markfops is a working native macOS Markdown app with XcodeGen project generation
 ## Recent Changes To Project Reality
 
 - Date: 2026-12-26
+  - Change: Command-W in a document window closes only the active tab on macOS 15; the auxiliary-window handler recognizes document windows through the coordinator's registered windows instead of their frame autosave names
+  - Why it matters: SwiftUI on macOS 15 replaces the autosave name, so Command-W closed the whole window without a save prompt, quit the app, and left an empty saved session
+  - Related ids: none
+
+- Date: 2026-12-26
   - Change: a formatted-mode rebuild during an input-method composition (appearance, font size, or an outside file change) puts the unfinished syllable back at the same source position, still composing
   - Why it matters: the rebuild dropped the syllable from the view until the next keystroke
   - Related ids: `DEC-20260910-001`
