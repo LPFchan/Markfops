@@ -68,6 +68,8 @@ targets:
         excludes:
           - Resources/Info.plist
           - Resources/Markfops.entitlements
+          # Licensed font that no code uses; keep it out of the public app.
+          - Fonts
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.markfops.Markfops
