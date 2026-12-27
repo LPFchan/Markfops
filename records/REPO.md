@@ -1,6 +1,6 @@
 # Repo Operating Model
 
-**Template version: 2.0.11**
+**Template version: 2.0.12**
 
 This document is the canonical repo contract for repo-template-style repos.
 

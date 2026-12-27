@@ -1,8 +1,10 @@
 #!/bin/sh
 
-# Warn, never block, when a staged code file is longer than the line limit.
-# Long files are hard for agents and humans to read whole; split them early.
-# Docs and records are exempt, as is anything that is not source code.
+# Advisory checks (warn, never block) on staged code files outside docs/ and
+# records/:
+#   1. File length over 1000 lines (split by responsibility, not via shims).
+#   2. sys.modules indirection in production Python (prefer explicit DI).
+#   3. new Function / vm.runInContext source slicing in JS/TS tests.
 
 limit=1000
 
@@ -20,8 +22,29 @@ git diff --cached --name-only --diff-filter=ACMR | while IFS= read -r path; do
   esac
   lines=$(git show ":$path" | wc -l | tr -d ' ')
   if [ "$lines" -gt "$limit" ]; then
-    echo "repo-template note: $path has $lines lines (limit $limit). Consider splitting it." >&2
+    echo "repo-template note: $path has $lines lines (limit $limit). Consider splitting by real responsibility (not via facade/sys.modules shims)." >&2
   fi
+  case "$path" in
+    *.py)
+      case "$path" in
+        test/*|tests/*|*/test/*|*/tests/*|test_*|*/test_*|*_test.py|conftest.py|*/conftest.py) ;;
+        *)
+          if git show ":$path" | grep -Eq 'sys\.modules\[__package__\]|sys\.modules\.setdefault\('; then
+            echo "repo-template note: $path uses sys.modules indirection in production code. Prefer explicit dependency injection over test-facade shims." >&2
+          fi
+          ;;
+      esac
+      ;;
+    *.js|*.jsx|*.mjs|*.cjs|*.ts|*.tsx|*.mts|*.cts)
+      case "$path" in
+        test/*|tests/*|*/test/*|*/tests/*|*.test.*|*.spec.*)
+          if git show ":$path" | grep -Eq 'new Function\(|vm\.runInContext\('; then
+            echo "repo-template note: $path evaluates source strings in a test (new Function / vm.runInContext). Export and import real modules instead." >&2
+          fi
+          ;;
+      esac
+      ;;
+  esac
 done
 
 exit 0

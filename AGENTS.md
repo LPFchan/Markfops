@@ -50,6 +50,11 @@ Repo-agnostic skills (`sharpen-the-tip`, `prototype-mode`, `housekeeping`, `proa
 - Find the real constraint, then fight for the smallest model.
 - Don't add machinery just because it looks thorough.
 - Security matters, but don't over-index on it.
+- Let architecture, types, and linters replace tests: enforce invariants at boundaries (strict types, runtime schemas, linters, compiler checks) so tests cover real business logic instead of obvious wiring or dict shapes.
+- When tests approach or outnumber production code, suspect the internal architecture—not missing coverage. Heavy mocking, copy-pasted harnesses, or brittle assertion suites usually mean the design is contorted.
+- Split code by real responsibility, never to game a line limit. Do not slice a god module into mixins wired through `sys.modules`, `_facade.py`, or `globals()` shims just to keep monkeypatch tests passing.
+- Use standard frameworks and libraries for infrastructure (HTTP/MCP servers, routers, schema validation, SSE/HTML/YAML/binary parsers, process supervision) instead of hand-rolling zero-dependency replacements—especially when the library is already installed.
+- Keep static gates and builds live locally (`scripts/ci.sh` when present); never leave a broken build or unlinted/untyped blind spot at `HEAD`.
 
 ## Pull Requests
 
@@ -59,6 +64,8 @@ Repo-agnostic skills (`sharpen-the-tip`, `prototype-mode`, `housekeeping`, `proa
 ## Code Review Rules
 
 - Review against the Engineering Principles above.
+- Flag acrobatic workarounds ("IQ-250 puzzle-solving" around a broken abstraction), `sys.modules`/source-slicing test shims, and unnecessary zero-dependency DIY infrastructure.
+- Flag tests that mock deep internals or assert invariants that types, schemas, or linters should enforce by construction.
 - Only flag a race or edge case if it can realistically happen in how this repo actually runs.
 - Don't review commit provenance on PRs; `scripts/merge-pr.sh` validates the squash commit that lands.
 <!-- template-managed:end -->
